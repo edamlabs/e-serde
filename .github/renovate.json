@@ -4,6 +4,9 @@
     "config:recommended",
     ":dependencyDashboard"
   ],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
   "enabledManagers": [
     "cargo",
     "github-actions",
@@ -118,7 +121,5 @@
       ],
       "automerge": true
     }
-  ],
-  "platformAutomerge": true,
-  "automergeType": "pr"
+  ]
 }
