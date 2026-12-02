@@ -10,6 +10,7 @@ from eserde.infra.errors import LoadError
 from eserde.logic.document.api import aload, aloads, load, loads
 from eserde.logic.interpolate.interpolator import Interpolator
 from eserde.models.shared.format import Format
+from tests.tree import Tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,19 +99,19 @@ async def test_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_compose_ports() -> None:
     tree = loads(COMPOSE, format=Format.YAML, interpolate={"HOST": "gpu"})
-    vllm = tree["services"]["vllm"]
-    assert vllm["image"] == "vllm/vllm-openai:latest"
-    assert vllm["ports"] == ["8000:8000"]
-    assert vllm["environment"] == {"HOST": "gpu", "replicas": 2}
+    vllm = Tree.at(tree, "services", "vllm")
+    assert Tree.at(vllm, "image") == "vllm/vllm-openai:latest"
+    assert Tree.at(vllm, "ports") == ["8000:8000"]
+    assert Tree.at(vllm, "environment") == {"HOST": "gpu", "replicas": 2}
 
 
 async def test_off_by_default() -> None:
-    assert loads(COMPOSE, format=Format.YAML)["services"]["vllm"]["ports"] == ["${VLLM_PORT:-8000}:8000"]
+    assert Tree.at(loads(COMPOSE, format=Format.YAML), "services", "vllm", "ports") == ["${VLLM_PORT:-8000}:8000"]
 
 
 async def test_true_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VLLM_PORT", "8100")
-    assert loads(COMPOSE, format=Format.YAML, interpolate=True)["services"]["vllm"]["ports"] == ["8100:8000"]
+    assert Tree.at(loads(COMPOSE, format=Format.YAML, interpolate=True), "services", "vllm", "ports") == ["8100:8000"]
 
 
 @pytest.mark.parametrize("fmt", [Format.JSON, Format.TOML])
@@ -122,14 +123,14 @@ async def test_any_format(fmt: Format) -> None:
 async def test_file(tmp_path: Path) -> None:
     path = tmp_path / "compose.yaml"
     path.write_text(COMPOSE, "utf-8")
-    assert load(path, interpolate={"VLLM_PORT": "1"})["services"]["vllm"]["ports"] == ["1:8000"]
+    assert Tree.at(load(path, interpolate={"VLLM_PORT": "1"}), "services", "vllm", "ports") == ["1:8000"]
 
 
 async def test_async_twins(tmp_path: Path) -> None:
     path = tmp_path / "compose.yaml"
     path.write_text(COMPOSE, "utf-8")
-    assert (await aload(path, interpolate={"VLLM_PORT": "2"}))["services"]["vllm"]["ports"] == ["2:8000"]
-    assert (await aloads(path, interpolate={"VLLM_PORT": "3"}))["services"]["vllm"]["ports"] == ["3:8000"]
+    assert Tree.at((await aload(path, interpolate={"VLLM_PORT": "2"})), "services", "vllm", "ports") == ["2:8000"]
+    assert Tree.at((await aloads(path, interpolate={"VLLM_PORT": "3"})), "services", "vllm", "ports") == ["3:8000"]
 
 
 async def test_interpolated_reference_embeds(tmp_path: Path) -> None:

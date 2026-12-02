@@ -9,9 +9,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from eserde import _native
-from eserde.backends.base import NativeCodec
-from eserde.backends.ports import NativeModulePort
 from eserde.models.shared.format import Format
+from eserde.ports.providers.codec import NativeModulePort
+from eserde.providers.adapters.codec.base import NativeCodecAdapter
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from eserde.models.shared.jsonable import Jsonable, JsonLike
 
 
-class NativeJsoncCodec(NativeCodec[NativeModulePort]):
+class JsoncCodecAdapter(NativeCodecAdapter[NativeModulePort]):
     """JSONC loader backed by the Deno `jsonc-parser` Rust crate."""
 
     format: ClassVar[Format] = Format.JSONC

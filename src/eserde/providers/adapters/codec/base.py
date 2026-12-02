@@ -1,12 +1,7 @@
-"""CSV/TSV codecs — `csv` crate (BurntSushi, RFC 4180) via the native extension.
+"""Shared bases for codecs over the native Rust extension.
 
-Documents decode to `list[dict]`: the header names the columns and every column is
-type-inferred across its values exactly like polars (empty fields are `null`,
-integers past i64 stay exact, bools demote mixed columns to strings). Encoding
-requires a non-empty list of uniform mappings; the first record's keys are the header.
-
-Streaming (`iloads`/`idumps`) iterates one record at a time; without the whole file
-the inference is per cell, so mixed-kind columns may vary row to row.
+`eserde._native` functions take `str` and dump to `str`; this base adapts them to the
+bytes-in/bytes-out `CodecPort` contract and maps backend exceptions onto the e-serde hierarchy.
 """
 
 from __future__ import annotations
@@ -14,21 +9,42 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, ClassVar
 
-from eserde import _native
-from eserde.backends.base import NativeCodec
-from eserde.backends.ports import NativeCsvModulePort
 from eserde.infra.errors import DumpError, LoadError
-from eserde.models.shared.format import Format
+from eserde.ports.providers.codec import CodecPort, NativeCsvModulePort, NativeModulePort, StreamingCodecPort
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from pathlib import Path
 
-    from eserde.backends.ports import NativeStreamPort
+    from eserde.models.shared.format import Format
     from eserde.models.shared.jsonable import Jsonable, JsonLike
+    from eserde.ports.providers.codec import NativeStreamPort
 
 
-class _NativeCsvStreaming(NativeCodec[NativeCsvModulePort]):
+class NativeCodecAdapter[M: NativeModulePort](CodecPort):
+    """Codec bound to one submodule of the native extension (`_native.yaml`, `_native.toml`, ...)."""
+
+    format: ClassVar[Format]
+    backend: M
+
+    def loads(self, data: bytes) -> Jsonable:
+        """Decode a UTF-8 document, mapping backend failures onto `LoadError`."""
+        try:
+            return self.backend.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            msg = f"{self.format.value} decode failed: {exc}"
+            raise LoadError(msg) from exc
+
+    def dumps(self, obj: JsonLike) -> bytes:
+        """Encode a primitive tree, mapping backend failures onto `DumpError`."""
+        try:
+            return self.backend.dumps(obj).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            msg = f"{self.format.value} encode failed: {exc}"
+            raise DumpError(msg) from exc
+
+
+class CsvStreamingAdapter(NativeCodecAdapter[NativeCsvModulePort], StreamingCodecPort):
     """Shared streaming surface: record-at-a-time iteration over the `csv` crate."""
 
     ##### PRIVATE #####
@@ -75,17 +91,3 @@ class _NativeCsvStreaming(NativeCodec[NativeCsvModulePort]):
         yield self.backend.dumps_header(header).encode()
         yield self.backend.dumps_row(header, 0, first).encode()
         yield from (self.backend.dumps_row(header, number, row).encode() for number, row in enumerate(rows, 1))
-
-
-class NativeCsvCodec(_NativeCsvStreaming):
-    """RFC 4180 loader/dumper backed by the `csv` Rust crate, comma-delimited."""
-
-    format: ClassVar[Format] = Format.CSV
-    backend = _native.csv
-
-
-class NativeTsvCodec(_NativeCsvStreaming):
-    """RFC 4180 loader/dumper backed by the `csv` Rust crate, tab-delimited."""
-
-    format: ClassVar[Format] = Format.TSV
-    backend = _native.tsv

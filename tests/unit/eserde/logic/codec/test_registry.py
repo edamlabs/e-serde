@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
-from eserde.backends.msgspec.json import MsgspecJsonCodec
-from eserde.backends.native.toml import NativeTomlCodec
-from eserde.backends.registry import CodecRegistry, default_registry
+from eserde.deps import CodecDeps
 from eserde.infra.errors import CodecError
+from eserde.logic.codec.registry import CodecRegistry, default_registry
 from eserde.models.shared.format import Format
-from eserde.ports.providers import CodecPort
+from eserde.ports.providers.codec import CodecPort
+from eserde.providers.adapters.codec.msgspec import MsgspecCodecAdapter
+from eserde.providers.adapters.codec.toml import TomlCodecAdapter
 
 if TYPE_CHECKING:
     from eserde.models.shared.jsonable import Jsonable, JsonLike
@@ -32,28 +33,28 @@ async def test_default_registry_covers_all_formats() -> None:
 
 
 async def test_default_backends_are_msgspec_json_and_native_rest() -> None:
-    registry = CodecRegistry.default()
-    assert isinstance(registry.get(Format.JSON), MsgspecJsonCodec)
-    assert isinstance(registry.get(Format.TOML), NativeTomlCodec)
+    registry = CodecDeps.wire(CodecRegistry())
+    assert isinstance(registry.get(Format.JSON), MsgspecCodecAdapter)
+    assert isinstance(registry.get(Format.TOML), TomlCodecAdapter)
 
 
 async def test_register_then_get() -> None:
     registry = CodecRegistry()
-    codec = MsgspecJsonCodec()
+    codec = MsgspecCodecAdapter()
     registry.register(codec)
     assert registry.get(Format.JSON) is codec
 
 
 async def test_register_duplicate_raises() -> None:
     registry = CodecRegistry()
-    registry.register(MsgspecJsonCodec())
+    registry.register(MsgspecCodecAdapter())
     with pytest.raises(CodecError, match="already registered"):
-        registry.register(MsgspecJsonCodec())
+        registry.register(MsgspecCodecAdapter())
 
 
 async def test_register_override_replaces() -> None:
     registry = CodecRegistry()
-    registry.register(MsgspecJsonCodec())
+    registry.register(MsgspecCodecAdapter())
     new_codec = _StubJsonCodec()
     registry.register(new_codec, override=True)
     assert registry.get(Format.JSON) is new_codec
@@ -61,7 +62,7 @@ async def test_register_override_replaces() -> None:
 
 async def test_replace_returns_previous() -> None:
     registry = CodecRegistry()
-    original = MsgspecJsonCodec()
+    original = MsgspecCodecAdapter()
     registry.register(original)
     new_codec = _StubJsonCodec()
     previous = registry.replace(Format.JSON, new_codec)
@@ -84,7 +85,7 @@ async def test_get_missing_raises() -> None:
 async def test_has_reflects_registration() -> None:
     registry = CodecRegistry()
     assert not registry.has(Format.JSON)
-    registry.register(MsgspecJsonCodec())
+    registry.register(MsgspecCodecAdapter())
     assert registry.has(Format.JSON)
 
 
@@ -94,5 +95,5 @@ async def test_stub_codec_is_runtime_checkable() -> None:
 
 async def test_register_explicit_format_overrides_codec_format() -> None:
     registry = CodecRegistry()
-    registry.register(NativeTomlCodec(), format=Format.INI)
+    registry.register(TomlCodecAdapter(), format=Format.INI)
     assert registry.get(Format.INI).format is Format.TOML

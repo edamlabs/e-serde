@@ -15,6 +15,8 @@ from eserde.models.shared.format import Format
 if TYPE_CHECKING:
     from pathlib import Path
 
+_Cells = list[dict[str, int | float | str | bool | None]]
+
 _ROWS = [
     {"id": 1, "name": "Turul", "price": 9.5, "active": True, "note": None},
     {"id": 2, "name": 'a"b,c', "price": None, "active": False, "note": "multi\nline"},
@@ -41,7 +43,7 @@ async def test_column_kinds(fmt: Format) -> None:
         b"2,2,3,false,y,z,",
     ]
     raw = b"\n".join(line.replace(b",", sep) for line in lines) + b"\n"
-    rows = loads(raw, format=fmt)
+    rows = loads(raw, format=fmt, type=_Cells)
     assert [r["i"] for r in rows] == [1, 2]
     assert [r["f"] for r in rows] == [1.5, 2.0]
     assert rows[0]["big"] == 99_000_000_000_000_000_000_000
@@ -56,9 +58,11 @@ async def test_column_kinds(fmt: Format) -> None:
 @pytest.mark.parametrize("fmt", [Format.CSV, Format.TSV])
 async def test_inf_token_infers_float_column(fmt: Format) -> None:
     raw = b"k\ninf\n"
-    rows = loads(raw, format=fmt)
-    assert math.isinf(rows[0]["k"])
-    assert rows[0]["k"] > 0
+    rows = loads(raw, format=fmt, type=_Cells)
+    value = rows[0]["k"]
+    assert isinstance(value, float)
+    assert math.isinf(value)
+    assert value > 0
 
 
 @pytest.mark.parametrize("fmt", [Format.CSV, Format.TSV])

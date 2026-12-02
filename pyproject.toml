@@ -101,10 +101,15 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "Ca
 [tool.law]
 catalog = ["eager", "rust/eager"]
 roots = ["src", "tests", "tools", "crates"]
+category = "library"
 
-### compat.py is a public module of the library, the `json`-module drop-in.
+### compat.py is a public module of the library, the `json`-module drop-in; deps.py is its composition root.
 [tool.law.profiles.layer]
-categories = ["compat"]
+categories = ["compat", "deps"]
+
+### codec is the library's one business capability: the in-process format codecs.
+[tool.law.profiles.adapter]
+categories = ["codec"]
 
 [[tool.law.exception]]
 rule = "ost.no-init"
@@ -134,12 +139,6 @@ approved = "damien (02/12, edamlabs audit)"
 rule = "symbolon.no-any-field"
 path = "src/eserde/compat.py"
 reason = "the hook parameters copy `json`'s typeshed signature"
-approved = "damien (02/12, edamlabs audit)"
-
-[[tool.law.exception]]
-rule = "symbolon.no-any-signature"
-path = "src/eserde/logic/document/api.py"
-reason = "an untyped decode returns the document tree as json.loads and msgspec.decode do: a `Jsonable` union forces every consumer to narrow before indexing; `type=` is the typed path and returns `T`"
 approved = "damien (02/12, edamlabs audit)"
 
 [[tool.law.exception]]
@@ -191,24 +190,6 @@ rule = "symbolon.no-any-signature"
 path = "tests/unit/eserde/test_compat.py"
 reason = "the test overrides `json.JSONEncoder.default`, whose typeshed signature is `(self, o: Any) -> Any`"
 approved = "damien (02/12, edamlabs audit)"
-
-[[tool.law.exception]]
-rule = "ost.folder-vocabulary"
-path = "src/eserde"
-reason = "backends/ are in-process codecs: providers/adapters would impose an async lifecycle and a ProviderSpec on stateless sync codecs, and the registry is the library's swap point"
-approved = "pending — builder (e-serde), awaiting damien"
-
-[[tool.law.exception]]
-rule = "natures.src-layer"
-path = "src/eserde/backends"
-reason = "same as ost.folder-vocabulary: the codecs keep their folder until the providers question is ruled"
-approved = "pending — builder (e-serde), awaiting damien"
-
-[[tool.law.exception]]
-rule = "natures.shared-spread"
-path = "src/eserde/models/shared/jsonable.py"
-reason = "read by logic and by backends/ (providers by nature, uncounted until backends/ is a provider layer)"
-approved = "pending — builder (e-serde), awaiting damien"
 
 [tool.maturin]
 manifest-path = "crates/native/Cargo.toml"

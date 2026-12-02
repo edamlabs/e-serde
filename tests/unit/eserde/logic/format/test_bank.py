@@ -21,6 +21,7 @@ from eserde import dumps, iloads, loads
 from eserde.infra.errors import LoaderError
 from eserde.logic.format.bank import STANDARDS, Feature
 from eserde.models.shared.format import Format
+from tests.tree import Tree
 
 REPO = Path(__file__).resolve().parents[5]
 
@@ -66,14 +67,14 @@ _TABLE_FORMATS = {Format.CSV, Format.TSV}
 def _nonfinite(fmt: Format) -> bool:
     if fmt in _TABLE_FORMATS:
         return _safe(lambda: loads(b"k\ninf\n", format=fmt) == [{"k": math.inf}])
-    return _safe(lambda: loads(dumps({"k": math.inf}, format=fmt), format=fmt)["k"] == math.inf)
+    return _safe(lambda: Tree.at(loads(dumps({"k": math.inf}, format=fmt), format=fmt), "k") == math.inf)
 
 
 def _bignum(fmt: Format) -> bool:
     digits = int("9" * 40)
     if fmt in _TABLE_FORMATS:
         return _safe(lambda: loads(f"k\n{digits}\n".encode(), format=fmt) == [{"k": digits}])
-    return _safe(lambda: loads(dumps({"k": digits}, format=fmt), format=fmt)["k"] == digits)
+    return _safe(lambda: Tree.at(loads(dumps({"k": digits}, format=fmt), format=fmt), "k") == digits)
 
 
 def _comments(fmt: Format) -> bool:
@@ -107,7 +108,7 @@ def _anchors(fmt: Format) -> bool:
 
 
 def _merge_keys(fmt: Format) -> bool:
-    return _safe(lambda: loads(b"a: &x {k: 1}\nb: {<<: *x}\n", format=fmt)["b"] == {"k": 1})
+    return _safe(lambda: Tree.at(loads(b"a: &x {k: 1}\nb: {<<: *x}\n", format=fmt), "b") == {"k": 1})
 
 
 def _bom(fmt: Format) -> bool:

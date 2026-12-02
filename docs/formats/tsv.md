@@ -2,7 +2,7 @@
 
 > **Spec:** RFC 4180 dialect: tab-delimited
 > **Engine:** `csv` 1.4
-> **Backend:** `NativeTsvCodec`
+> **Backend:** `TsvCodecAdapter`
 
 ## Capabilities
 

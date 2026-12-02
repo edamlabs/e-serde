@@ -16,6 +16,7 @@ import msgspec
 import pytest
 
 from eserde import DumpError, Format, LoadError, dumps, loads
+from tests.tree import Tree
 
 ##### JSON — msgspec-derived edges #####
 
@@ -112,9 +113,9 @@ async def test_loads_yaml_core_schema(raw: bytes, expected: dict) -> None:
     result = loads(raw, format=Format.YAML)
     for key, value in expected.items():
         if isinstance(value, float) and math.isnan(value):
-            assert math.isnan(result[key])
+            assert math.isnan(Tree.number(result, key))
         else:
-            assert result[key] == value
+            assert Tree.at(result, key) == value
 
 
 async def test_loads_yaml_bignum_loses_to_float_engine_limit() -> None:
@@ -272,8 +273,8 @@ async def test_loads_jsonc_bignum_exact() -> None:
 async def test_nonfinite_floats_survive_roundtrip(fmt: Format) -> None:
     tree = {"pos": math.inf, "neg": -math.inf}
     result = loads(dumps(tree, format=fmt), format=fmt)
-    assert result["pos"] == math.inf
-    assert result["neg"] == -math.inf
+    assert Tree.at(result, "pos") == math.inf
+    assert Tree.at(result, "neg") == -math.inf
 
 
 async def test_dumps_toml_bignum_raises_loudly() -> None:

@@ -9,12 +9,12 @@ from __future__ import annotations
 from typing import ClassVar
 
 from eserde import _native
-from eserde.backends.base import NativeCodec
-from eserde.backends.ports import NativeModulePort
 from eserde.models.shared.format import Format
+from eserde.ports.providers.codec import NativeModulePort
+from eserde.providers.adapters.codec.base import NativeCodecAdapter
 
 
-class NativeTomlCodec(NativeCodec[NativeModulePort]):
+class TomlCodecAdapter(NativeCodecAdapter[NativeModulePort]):
     """TOML loader/dumper backed by the official `toml` Rust crate."""
 
     format: ClassVar[Format] = Format.TOML

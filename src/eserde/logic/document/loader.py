@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from pydantic import TypeAdapter
 
-    from eserde.backends.registry import CodecRegistry
+    from eserde.logic.codec.registry import CodecRegistry
     from eserde.logic.document.models import DecHook, Embed, FormatLike, Interpolate, ObjectHook, Source, Target
     from eserde.models.shared.format import Format
     from eserde.models.shared.jsonable import Jsonable

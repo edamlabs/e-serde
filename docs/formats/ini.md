@@ -2,7 +2,7 @@
 
 > **Spec:** de-facto INI: sections of string key/value, no interpolation
 > **Engine:** `rust-ini` 0.21
-> **Backend:** `NativeIniCodec`
+> **Backend:** `IniCodecAdapter`
 
 ## Capabilities
 

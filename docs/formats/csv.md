@@ -2,7 +2,7 @@
 
 > **Spec:** RFC 4180: headered records as `list[dict]`, polars-style per-column type inference
 > **Engine:** `csv` 1.4
-> **Backend:** `NativeCsvCodec`
+> **Backend:** `CsvCodecAdapter`
 
 ## Capabilities
 
