@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
+from typing import TYPE_CHECKING
+
 import pytest
 
 from eserde.backends.msgspec.json import MsgspecJsonCodec
 from eserde.infra.errors import DumpError, LoadError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
+from eserde.models.shared.jsonable import JsonLike
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable
 
 
 @pytest.fixture
@@ -18,16 +25,18 @@ async def test_codec_format_is_json() -> None:
     assert MsgspecJsonCodec.format is Format.JSON
 
 
-async def test_roundtrip_small(codec: MsgspecJsonCodec, small_payload: dict[str, object]) -> None:
+async def test_roundtrip_small(codec: MsgspecJsonCodec, small_payload: dict[str, Jsonable]) -> None:
     assert codec.loads(codec.dumps(small_payload)) == small_payload
 
 
-async def test_roundtrip_nested(codec: MsgspecJsonCodec, nested_payload: dict[str, object]) -> None:
+async def test_roundtrip_nested(codec: MsgspecJsonCodec, nested_payload: dict[str, Jsonable]) -> None:
     assert codec.loads(codec.dumps(nested_payload)) == nested_payload
 
 
 async def test_loads_preserves_key_order(codec: MsgspecJsonCodec) -> None:
-    assert list(codec.loads(b'{"z": 1, "a": 2, "m": 3}')) == ["z", "a", "m"]
+    loaded = codec.loads(b'{"z": 1, "a": 2, "m": 3}')
+    assert isinstance(loaded, dict)
+    assert list(loaded) == ["z", "a", "m"]
 
 
 async def test_loads_invalid_raises(codec: MsgspecJsonCodec) -> None:
@@ -41,8 +50,15 @@ async def test_loads_non_utf8_raises(codec: MsgspecJsonCodec) -> None:
 
 
 async def test_dumps_unsupported_type_raises(codec: MsgspecJsonCodec) -> None:
-    class _Unserializable:
-        pass
+    class _Unserializable(Mapping[str, JsonLike]):
+        def __getitem__(self, key: str) -> JsonLike:
+            raise KeyError(key)
+
+        def __iter__(self) -> Iterator[str]:
+            return iter(())
+
+        def __len__(self) -> int:
+            return 0
 
     with pytest.raises(DumpError):
         codec.dumps({"x": _Unserializable()})

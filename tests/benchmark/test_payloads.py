@@ -15,8 +15,7 @@ from tests.benchmark.rivals import DUMP_RIVALS, LOAD_RIVALS
 
 pytestmark = pytest.mark.bench
 
-# Rivals that return raw strings (no inference) are timing baselines only:
-# their tree is by construction not comparable to the typed expectation.
+### Raw-string rivals do no inference: timing baselines only, never comparable to the typed expectation.
 _NON_EXACT = {"stdlib-csv"}
 
 

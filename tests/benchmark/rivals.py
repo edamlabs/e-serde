@@ -13,7 +13,6 @@ import io
 import json
 import tomllib
 from collections.abc import Callable
-from typing import Any
 
 import json5
 import msgspec
@@ -27,14 +26,17 @@ import tomli_w
 import tomlkit
 import ujson
 import yaml
+from pydantic import BaseModel
 from ruamel.yaml import YAML
 
 import eserde
 from eserde import Format
+from eserde.models.shared.jsonable import Jsonable, JsonLike
 from tests.benchmark.models import PYDANTIC, Config, DCConfig
 
-type Decode = Callable[[bytes], Any]
-type Encode = Callable[[Any], bytes]
+type Decoded = JsonLike | msgspec.Struct | BaseModel | DCConfig
+type Decode = Callable[[bytes], Decoded]
+type Encode = Callable[..., bytes]
 
 _RUAMEL = YAML(typ="safe")
 _RUAMEL_RW = YAML()
@@ -48,31 +50,39 @@ def _serde_dumps(fmt: Format) -> Encode:
     return lambda obj: eserde.dumps(obj, format=fmt)
 
 
-def _serde_typed(fmt: Format, schema: Any) -> Decode:
+def _serde_typed(fmt: Format, schema: type[Config] | type[DCConfig]) -> Decode:
     return lambda data: eserde.loads(data, format=fmt, type=schema)
 
 
-def _str_loads(fn: Callable[[str], Any]) -> Decode:
+def _str_loads(fn: Callable[[str], Decoded]) -> Decode:
     return lambda data: fn(data.decode())
 
 
-def _str_encode(fn: Callable[[Any], str]) -> Encode:
+def _str_encode(fn: Callable[..., str]) -> Encode:
     return lambda obj: fn(obj).encode()
 
 
 def _polars_loads(separator: str) -> Decode:
-    def decode(data: bytes) -> Any:
+    def decode(data: bytes) -> Decoded:
         return polars.read_csv(io.BytesIO(data), separator=separator).to_dicts()
 
     return decode
 
 
-def _polars_dumps(rows: list[dict[str, Any]]) -> bytes:
+def _polars_dumps(rows: list[dict[str, Jsonable]]) -> bytes:
     return polars.DataFrame(rows).write_csv().encode()
 
 
-def _stdlib_csv_loads(data: bytes) -> Any:
+def _stdlib_csv_loads(data: bytes) -> Decoded:
     return list(stdlib_csv.DictReader(io.StringIO(data.decode())))
+
+
+class _CaseParser(configparser.ConfigParser):
+    """A `ConfigParser` that keeps the case of its keys."""
+
+    def optionxform(self, optionstr: str) -> str:
+        """The key as written."""
+        return optionstr
 
 
 def _configparser_loads(data: bytes) -> dict[str, dict[str, str]]:
@@ -82,45 +92,44 @@ def _configparser_loads(data: bytes) -> dict[str, dict[str, str]]:
 
 
 def _configparser_dumps(obj: dict[str, dict[str, str]]) -> bytes:
-    parser = configparser.ConfigParser()
-    parser.optionxform = str  # type: ignore
+    parser = _CaseParser()
     parser.read_dict(obj)
     buf = io.StringIO()
     parser.write(buf)
     return buf.getvalue().encode()
 
 
-def _ruamel_dumps(obj: Any) -> bytes:
+def _ruamel_dumps(obj: JsonLike) -> bytes:
     buf = io.BytesIO()
     _RUAMEL_RW.dump(obj, buf)
     return buf.getvalue()
 
 
-def _pyyaml_loads(data: bytes) -> Any:
+def _pyyaml_loads(data: bytes) -> Decoded:
     return yaml.load(data, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506
 
 
-def _pyyaml_dumps(obj: Any) -> bytes:
+def _pyyaml_dumps(obj: JsonLike) -> bytes:
     return yaml.dump(obj, Dumper=getattr(yaml, "CSafeDumper", yaml.SafeDumper), sort_keys=False).encode()
 
 
-def _tomlkit_loads(data: bytes) -> Any:
+def _tomlkit_loads(data: bytes) -> Decoded:
     return tomlkit.parse(data)
 
 
-def _msgspec_struct(data: bytes) -> Any:
+def _msgspec_struct(data: bytes) -> Decoded:
     return msgspec.json.decode(data, type=Config)
 
 
-def _pydantic_orjson(data: bytes) -> Any:
+def _pydantic_orjson(data: bytes) -> Decoded:
     return PYDANTIC.validate_python(orjson.loads(data))
 
 
-def _pydantic_pyyaml(data: bytes) -> Any:
+def _pydantic_pyyaml(data: bytes) -> Decoded:
     return PYDANTIC.validate_python(yaml.safe_load(data))
 
 
-def _pydantic_rtoml(data: bytes) -> Any:
+def _pydantic_rtoml(data: bytes) -> Decoded:
     return PYDANTIC.validate_python(rtoml.loads(data.decode()))
 
 

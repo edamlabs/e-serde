@@ -15,7 +15,7 @@ import msgspec
 import pytest
 
 from eserde.infra.errors import EncoderError
-from eserde.logic.encoder import encode
+from eserde.logic.encode.encoder import encode
 
 
 class _Color(enum.StrEnum):
@@ -161,9 +161,12 @@ async def test_encode_struct_foreign_field_without_default_raises() -> None:
 async def test_encode_nested_combination() -> None:
     payload = {"point": _Point(1, 2), "color": _Color.BLUE, "tags": {"a", "b"}}
     encoded = encode(payload)
+    assert isinstance(encoded, dict)
     assert encoded["point"] == {"x": 1, "y": 2}
     assert encoded["color"] == "blue"
-    assert sorted(encoded["tags"]) == ["a", "b"]
+    tags = encoded["tags"]
+    assert isinstance(tags, list)
+    assert sorted(map(str, tags)) == ["a", "b"]
 
 
 async def test_encode_object_with_model_dump() -> None:

@@ -42,7 +42,7 @@ _PREFERRED = {
     ),
     "test_aloads": ("loads-bytes", "aloads-bytes", "loads-file", "aloads-file"),
 }
-# test key -> (figure name, ylabel, size where the speedup annotations live)
+### Each test key maps to its figure name, its ylabel and the size where the speedup annotations live.
 _FIGURES = {
     "test_loads": ("loads.png", "median [ms]", _REFERENCE_SIZE),
     "test_dumps": ("dumps.png", "median [ms]", _REFERENCE_SIZE),
@@ -52,7 +52,8 @@ _FIGURES = {
 }
 
 type Rivals = dict[str, float]
-type Matrix = dict[str, dict[str, Rivals]]  # format -> size -> rival -> value
+### A matrix maps format to size to rival to value.
+type Matrix = dict[str, dict[str, Rivals]]
 
 
 def _index(benchmarks: list[dict[str, Any]]) -> dict[str, Matrix]:

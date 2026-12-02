@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from eserde.infra.errors import FormatError
-from eserde.infra.formats import Format, coerce_format, detect_format, sniff_format
+from eserde.logic.format.resolver import FormatResolver
+from eserde.models.shared.format import Format
 
 
 async def test_format_members_exhaustive() -> None:
@@ -34,8 +35,8 @@ _DETECTION_CASES: list[tuple[str, Format | None]] = [
     _DETECTION_CASES,
     ids=[name for name, _ in _DETECTION_CASES],
 )
-async def test_detect_format_resolves_by_extension(filename: str, expected: Format | None) -> None:
-    assert detect_format(Path(filename)) == expected
+async def test_detect_by_extension(filename: str, expected: Format | None) -> None:
+    assert FormatResolver.detect(Path(filename)) == expected
 
 
 _SNIFF_CASES: list[tuple[bytes, Format | None]] = [
@@ -61,15 +62,15 @@ _SNIFF_CASES: list[tuple[bytes, Format | None]] = [
 
 
 @pytest.mark.parametrize(("data", "expected"), _SNIFF_CASES, ids=range(len(_SNIFF_CASES)))
-def test_sniff_format_strict(data: bytes, expected: Format | None) -> None:
-    assert sniff_format(data) is expected
+async def test_sniff_strict(data: bytes, expected: Format | None) -> None:
+    assert FormatResolver.sniff(data) is expected
 
 
-def test_coerce_format_accepts_members_and_names() -> None:
-    assert coerce_format(Format.YAML) is Format.YAML
-    assert coerce_format("yaml") is Format.YAML
+async def test_coerce_accepts_members_and_names() -> None:
+    assert FormatResolver.coerce(Format.YAML) is Format.YAML
+    assert FormatResolver.coerce("yaml") is Format.YAML
 
 
-def test_coerce_format_rejects_unknown_names() -> None:
+async def test_coerce_rejects_unknown_names() -> None:
     with pytest.raises(FormatError, match="unknown format 'jzon'"):
-        coerce_format("jzon")
+        FormatResolver.coerce("jzon")

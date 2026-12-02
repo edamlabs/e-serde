@@ -6,7 +6,7 @@ import sys
 
 from eserde import __version__
 from eserde.backends.registry import default_registry
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
 
 
 def main() -> None:

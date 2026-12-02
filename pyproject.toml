@@ -100,7 +100,115 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "Ca
 
 [tool.law]
 catalog = ["eager", "rust/eager"]
-roots = ["src", "tests", "tools"]
+roots = ["src", "tests", "tools", "crates"]
+
+### compat.py is a public module of the library, the `json`-module drop-in.
+[tool.law.profiles.layer]
+categories = ["compat"]
+
+[[tool.law.exception]]
+rule = "ost.no-init"
+path = "src/eserde/__init__.py"
+reason = "the library's one façade: `import eserde; eserde.loads(...)` re-exports the public verbs"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/eserde/compat.py"
+reason = "drop-in `json` surface: module-level `dumps`/`loads` are the contract"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/eserde/logic/document/api.py"
+reason = "the public verbs mirror the `json` module: module functions by contract; every helper lives in a class"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-signature"
+path = "src/eserde/compat.py"
+reason = "the hook parameters, their results and the decoded value copy `json`'s typeshed signature: stdlib hooks return any value"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/eserde/compat.py"
+reason = "the hook parameters copy `json`'s typeshed signature"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-signature"
+path = "src/eserde/logic/document/api.py"
+reason = "an untyped decode returns the document tree as json.loads and msgspec.decode do: a `Jsonable` union forces every consumer to narrow before indexing; `type=` is the typed path and returns `T`"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/eserde/logic/document/models.py"
+reason = "msgspec's `dec_hook` returns an instance of the type it is asked for: the type is a runtime value, no static type says it"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/eserde/logic/encode/encoder.py"
+reason = "a leaf transform or `default=` hook returns any value the encoder can walk again: an open type"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.logic-no-wire"
+path = "src/eserde/logic/document/loader.py"
+reason = "msgspec is the library's own schema engine (`type=` conversion), not a wire at a door"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.logic-no-wire"
+path = "src/eserde/logic/encode/encoder.py"
+reason = "msgspec is the library's own Struct encoder, not a wire at a door"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.module-level-import"
+path = "src/eserde/logic/document/loader.py"
+reach = "pragma"
+reason = "pydantic is an optional peer dependency, imported only when a pydantic model is validated"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-os-environ"
+path = "src/eserde/logic/interpolate/interpolator.py"
+reason = "`${VAR}` interpolation reads the process environment as its data; a library has no composition root"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/eserde/logic/document/test_api.py"
+reach = "pragma"
+reason = "the test feeds a wrong type on purpose to prove the runtime guard"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-signature"
+path = "tests/unit/eserde/test_compat.py"
+reason = "the test overrides `json.JSONEncoder.default`, whose typeshed signature is `(self, o: Any) -> Any`"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.folder-vocabulary"
+path = "src/eserde"
+reason = "backends/ are in-process codecs: providers/adapters would impose an async lifecycle and a ProviderSpec on stateless sync codecs, and the registry is the library's swap point"
+approved = "pending — builder (e-serde), awaiting damien"
+
+[[tool.law.exception]]
+rule = "natures.src-layer"
+path = "src/eserde/backends"
+reason = "same as ost.folder-vocabulary: the codecs keep their folder until the providers question is ruled"
+approved = "pending — builder (e-serde), awaiting damien"
+
+[[tool.law.exception]]
+rule = "natures.shared-spread"
+path = "src/eserde/models/shared/jsonable.py"
+reason = "read by logic and by backends/ (providers by nature, uncounted until backends/ is a provider layer)"
+approved = "pending — builder (e-serde), awaiting damien"
 
 [tool.maturin]
 manifest-path = "crates/native/Cargo.toml"

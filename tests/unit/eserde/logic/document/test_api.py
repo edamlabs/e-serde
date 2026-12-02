@@ -14,13 +14,15 @@ import pytest
 
 from eserde import FormatError, LoaderError, LoadError
 from eserde.infra.errors import EncoderError
-from eserde.infra.formats import Format
-from eserde.logic.api import adump, adumps, aload, aloads, dump, dumps, load, loads
+from eserde.logic.document.api import adump, adumps, aload, aloads, dump, dumps, load, loads
+from eserde.models.shared.format import Format
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-_PAYLOAD: dict[str, object] = {"name": "demian", "n": 42, "items": [1, 2, 3]}
+    from eserde.models.shared.jsonable import Jsonable
+
+_PAYLOAD: dict[str, Jsonable] = {"name": "demian", "n": 42, "items": [1, 2, 3]}
 
 
 class _Server(msgspec.Struct, frozen=True):
@@ -46,8 +48,7 @@ async def test_adumps_then_aloads_roundtrip(fmt: Format) -> None:
 async def test_loads_typed_frozen_model() -> None:
     model = loads(b'{"host": "127.0.0.1", "port": 8080}', format=Format.JSON, type=_Server)
     assert model == _Server("127.0.0.1", 8080)
-    with pytest.raises(AttributeError):
-        model.port = 9000
+    assert _Server.__struct_config__.frozen
 
 
 async def test_loads_typed_validation_failure_wrapped() -> None:

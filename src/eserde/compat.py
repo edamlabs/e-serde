@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-from eserde.infra.formats import Format
-from eserde.logic.api import dumps as serde_dumps
-from eserde.logic.api import loads as serde_loads
-from eserde.logic.encoder import encode
+from eserde.logic.document.api import dumps as serde_dumps
+from eserde.logic.document.api import loads as serde_loads
+from eserde.logic.encode.encoder import encode
+from eserde.models.shared.format import Format
 
 
 def dumps(

@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from eserde.backends.native.yaml import NativeYamlCodec
 from eserde.infra.errors import LoadError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable
 
 
 @pytest.fixture
@@ -18,7 +23,7 @@ async def test_codec_format_is_yaml() -> None:
     assert NativeYamlCodec.format is Format.YAML
 
 
-async def test_roundtrip_nested(codec: NativeYamlCodec, nested_payload: dict[str, object]) -> None:
+async def test_roundtrip_nested(codec: NativeYamlCodec, nested_payload: dict[str, Jsonable]) -> None:
     assert codec.loads(codec.dumps(nested_payload)) == nested_payload
 
 
@@ -72,7 +77,7 @@ async def test_dumps_sequence_of_mappings_alignment(codec: NativeYamlCodec) -> N
     ],
     ids=["pairs", "top-level", "deep", "mappings-inside"],
 )
-async def test_roundtrip_nested_sequences(codec: NativeYamlCodec, payload: object) -> None:
+async def test_roundtrip_nested_sequences(codec: NativeYamlCodec, payload: Jsonable) -> None:
     assert codec.loads(codec.dumps(payload)) == payload
 
 

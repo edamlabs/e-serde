@@ -15,9 +15,22 @@ from eserde.infra.errors import (
     LoaderError,
     LoadError,
 )
-from eserde.infra.formats import Format
-from eserde.infra.standards import STANDARDS, Feature
-from eserde.logic.api import adump, adumps, aidumps, ailoads, aload, aloads, dump, dumps, idumps, iloads, load, loads
+from eserde.logic.document.api import (
+    adump,
+    adumps,
+    aidumps,
+    ailoads,
+    aload,
+    aloads,
+    dump,
+    dumps,
+    idumps,
+    iloads,
+    load,
+    loads,
+)
+from eserde.logic.format.bank import STANDARDS, Feature
+from eserde.models.shared.format import Format
 
 try:
     __version__: str = version("e-serde")

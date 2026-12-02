@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable
 
 
 @pytest.fixture
-def small_payload() -> dict[str, object]:
+def small_payload() -> dict[str, Jsonable]:
     return {"name": "demian", "n": 42, "active": True, "items": [1, 2, 3]}
 
 
 @pytest.fixture
-def nested_payload() -> dict[str, object]:
+def nested_payload() -> dict[str, Jsonable]:
     return {
         "user": {"name": "demian", "age": 33},
         "tags": ["python", "rust"],

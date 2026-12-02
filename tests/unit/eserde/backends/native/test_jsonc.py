@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from eserde.backends.native.jsonc import NativeJsoncCodec
 from eserde.infra.errors import LoadError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable
 
 
 @pytest.fixture
@@ -31,7 +36,7 @@ async def test_loads_single_quoted_strings(codec: NativeJsoncCodec) -> None:
     assert codec.loads(b"{'k': 'v'}") == {"k": "v"}
 
 
-async def test_dumps_emits_strict_json(codec: NativeJsoncCodec, small_payload: dict[str, object]) -> None:
+async def test_dumps_emits_strict_json(codec: NativeJsoncCodec, small_payload: dict[str, Jsonable]) -> None:
     assert codec.loads(codec.dumps(small_payload)) == small_payload
 
 

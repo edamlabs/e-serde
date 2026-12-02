@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from eserde.infra.errors import LoadError
-from eserde.infra.formats import Format
-from eserde.logic.api import aload, aloads, load, loads
-from eserde.logic.interpolate import interpolate
+from eserde.logic.document.api import aload, aloads, load, loads
+from eserde.logic.interpolate.interpolator import Interpolator
+from eserde.models.shared.format import Format
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,8 +57,8 @@ services:
         ("ünï${HOST}ç", "ünïgpuç"),
     ],
 )
-def test_expand(raw: str, expected: str) -> None:
-    assert interpolate(raw, ENV) == expected
+async def test_expand(raw: str, expected: str) -> None:
+    assert Interpolator().run(raw, ENV) == expected
 
 
 @pytest.mark.parametrize(
@@ -75,28 +75,28 @@ def test_expand(raw: str, expected: str) -> None:
         ("${PORT*x}", "unknown operator"),
     ],
 )
-def test_expand_errors(raw: str, match: str) -> None:
+async def test_expand_errors(raw: str, match: str) -> None:
     with pytest.raises(LoadError, match=match):
-        interpolate(raw, ENV)
+        Interpolator().run(raw, ENV)
 
 
-def test_tree_keys_and_scalars_untouched() -> None:
+async def test_tree_keys_and_scalars_untouched() -> None:
     tree = {"$HOST": ["${PORT}", 1, 2.5, True, None, {"k": "$HOST"}]}
-    assert interpolate(tree, ENV) == {"$HOST": ["9000", 1, 2.5, True, None, {"k": "gpu"}]}
+    assert Interpolator().run(tree, ENV) == {"$HOST": ["9000", 1, 2.5, True, None, {"k": "gpu"}]}
 
 
-def test_copy_never_mutates() -> None:
+async def test_copy_never_mutates() -> None:
     tree = {"a": ["${PORT}"]}
-    interpolate(tree, ENV)
+    Interpolator().run(tree, ENV)
     assert tree == {"a": ["${PORT}"]}
 
 
-def test_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ESERDE_TEST_VAR", "from-env")
-    assert interpolate("${ESERDE_TEST_VAR}") == "from-env"
+    assert Interpolator().run("${ESERDE_TEST_VAR}") == "from-env"
 
 
-def test_compose_ports() -> None:
+async def test_compose_ports() -> None:
     tree = loads(COMPOSE, format=Format.YAML, interpolate={"HOST": "gpu"})
     vllm = tree["services"]["vllm"]
     assert vllm["image"] == "vllm/vllm-openai:latest"
@@ -104,22 +104,22 @@ def test_compose_ports() -> None:
     assert vllm["environment"] == {"HOST": "gpu", "replicas": 2}
 
 
-def test_off_by_default() -> None:
+async def test_off_by_default() -> None:
     assert loads(COMPOSE, format=Format.YAML)["services"]["vllm"]["ports"] == ["${VLLM_PORT:-8000}:8000"]
 
 
-def test_true_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_true_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VLLM_PORT", "8100")
     assert loads(COMPOSE, format=Format.YAML, interpolate=True)["services"]["vllm"]["ports"] == ["8100:8000"]
 
 
 @pytest.mark.parametrize("fmt", [Format.JSON, Format.TOML])
-def test_any_format(fmt: Format) -> None:
+async def test_any_format(fmt: Format) -> None:
     source = {Format.JSON: '{"url": "${HOST}:${PORT}"}', Format.TOML: 'url = "${HOST}:${PORT}"'}[fmt]
     assert loads(source, format=fmt, interpolate=ENV) == {"url": "gpu:9000"}
 
 
-def test_file(tmp_path: Path) -> None:
+async def test_file(tmp_path: Path) -> None:
     path = tmp_path / "compose.yaml"
     path.write_text(COMPOSE, "utf-8")
     assert load(path, interpolate={"VLLM_PORT": "1"})["services"]["vllm"]["ports"] == ["1:8000"]
@@ -132,7 +132,7 @@ async def test_async_twins(tmp_path: Path) -> None:
     assert (await aloads(path, interpolate={"VLLM_PORT": "3"}))["services"]["vllm"]["ports"] == ["3:8000"]
 
 
-def test_interpolated_reference_embeds(tmp_path: Path) -> None:
+async def test_interpolated_reference_embeds(tmp_path: Path) -> None:
     (tmp_path / "prod.md").write_text("prod notes", "utf-8")
     (tmp_path / "doc.yaml").write_text("notes:\n  source: ./${STAGE:-dev}.md\n", "utf-8")
     assert loads(tmp_path / "doc.yaml", embed=True, interpolate={"STAGE": "prod"}) == {
@@ -140,6 +140,6 @@ def test_interpolated_reference_embeds(tmp_path: Path) -> None:
     }
 
 
-def test_failure_maps_to_load_error() -> None:
+async def test_failure_maps_to_load_error() -> None:
     with pytest.raises(LoadError, match="interpolation failed"):
         loads('{"a": "${X:?need X}"}', format=Format.JSON, interpolate={})

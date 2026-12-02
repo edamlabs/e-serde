@@ -15,4 +15,4 @@ test-suite — and the **capabilities** that can be relied on.
 | [TSV](tsv.md) | RFC 4180 dialect: tab-delimited | `csv` | 1.4 |
 
 The capability contract lives in code — `eserde.STANDARDS` — and every claim is executed
-against the live codecs by `test_standards.py`. The pages below mirror that contract.
+against the live codecs by `test_bank.py`. The pages below mirror that contract.
