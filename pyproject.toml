@@ -44,6 +44,7 @@ lint = [
     "ty>=0.0.115",
     "tach>=0.35.3",
     "validate-pyproject[all]>=0.27",
+    "e-law[python]>=0.5.7",
     "zizmor>=1.33.1",
 ]
 test = [
@@ -94,8 +95,12 @@ dev = [
 required-version = ">=0.12"
 default-groups = ["dev"]
 exclude-newer = "7 days"
-exclude-newer-package = { e-serde = "1 hour" }
+exclude-newer-package = { e-serde = "1 hour", "e-law" = "2100-01-01T00:00:00Z" }
 cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "Cargo.lock" }, { git = { commit = true, tags = true } }]
+
+[tool.law]
+catalog = ["eager", "rust/eager"]
+roots = ["src", "tests", "tools"]
 
 [tool.maturin]
 manifest-path = "crates/native/Cargo.toml"

@@ -6,4 +6,5 @@
 repo = "local"
 hooks = [
     { id = "docs", name = "zensical strict build", entry = "uv run --no-sync zensical build --strict --clean", language = "system", files = '^(docs/|mkdocs\.yml$)', pass_filenames = false },
+    { id = "law", name = "e-law", entry = "uv run law check --fast", language = "system", types_or = ["python", "rust"], pass_filenames = false },
 ]
