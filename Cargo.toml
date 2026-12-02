@@ -16,6 +16,8 @@ serde_json = { version = "1.0.154", features = ["preserve_order"] }
 saphyr = "=0.0.12"
 saphyr-parser = "=0.0.12"
 toml = { version = "1.2.3", features = ["preserve_order"] }
+# Format-preserving layer of the same project (comments, order, whitespace survive an edit).
+toml_edit = "0.25.21"
 jsonc-parser = { version = "0.34.0", features = ["serde"] }
 rust-ini = "0.21.3"
 

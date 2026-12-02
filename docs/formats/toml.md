@@ -32,6 +32,7 @@ eserde.loads(b'speed = inf\n', format=Format.TOML)
 ## Limits and guarantees
 
 - No null type: `None` cannot be encoded.
+- Comments are accepted on load but plain `dumps` drops them. To change a config and keep comments, key order and formatting, open it with `eserde.edit_toml` — see *Editing TOML in place* in [Usage](../usage.md).
 - Integers are 64-bit by spec: values beyond `i64` raise `DumpError` rather than corrupt.
 - Native datetimes are decoded to ISO strings, matching the dump encoder policy.
 

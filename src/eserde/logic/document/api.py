@@ -15,6 +15,7 @@ from eserde.logic.codec.registry import CodecRegistry, default_registry
 from eserde.logic.document.dumper import DocumentDumper
 from eserde.logic.document.loader import DocumentLoader
 from eserde.logic.document.streamer import DocumentStreamer
+from eserde.logic.edit.toml import TomlEdit
 from eserde.logic.format.resolver import FormatResolver
 from eserde.models.shared.format import Format
 
@@ -389,3 +390,8 @@ async def adump[T](
 ) -> None:
     """Async variant of `dump`: the whole sync pipeline runs off the event loop."""
     await to_thread(dump, obj, target, format=format, registry=registry, default=default, encoders=encoders)
+
+
+def edit_toml(source: bytes | str | Path) -> TomlEdit:
+    """Open TOML text, bytes or a file as a document edited in place: comments, order and formatting survive `render`."""
+    return TomlEdit.read(source)

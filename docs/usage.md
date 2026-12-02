@@ -292,6 +292,30 @@ Behaviours e-serde does not share with the stdlib (`cls=`, ascii escaping, `inde
 `sort_keys`, `parse_*`, `object_pairs_hook`) delegate to it: slower, but exact — no
 silent surprises behind a json-shaped signature.
 
+## Editing TOML in place
+
+`loads` then `dumps` drops every TOML comment and reflows the file. To change a config and write
+it back untouched, open it with `edit_toml`:
+
+```python
+doc = eserde.edit_toml(Path("config.toml"))
+doc["server.port"] = 9090           # dotted path; set an existing key
+doc["server.workers"] = 4           # add a key (missing tables are created)
+del doc["debug"]                    # remove a key
+doc["worker", 0, "name"]            # a tuple reaches array-of-tables items and dotted key names
+doc["server"]["port"]               # a table is a live view: writes go through
+Path("config.toml").write_text(doc.render())
+```
+
+Round-trip guarantee: `edit_toml(text).render() == text` for any valid document, byte for byte —
+comments, blank lines, indentation, key order, line endings (CRLF), a missing final newline and a
+leading BOM included. After edits, every region you did not touch is still byte-identical; setting an
+existing key keeps its inline comment; deleting a key removes the comment lines directly above it.
+
+Values read and written are the same types `loads` returns (datetimes read as ISO strings). `None`
+and integers beyond 64 bits raise `DumpError`; invalid TOML raises `LoadError`. Limit: a document that
+mixes `\r\n` and `\n` line ends is rendered with `\n` throughout.
+
 ## Errors
 
 Everything raises the `eserde.LoaderError` family:

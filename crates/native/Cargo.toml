@@ -16,6 +16,7 @@ serde_json = { workspace = true }
 saphyr = { workspace = true }
 saphyr-parser = { workspace = true }
 toml = { workspace = true }
+toml_edit = { workspace = true }
 jsonc-parser = { workspace = true }
 rust-ini = { workspace = true }
 csv = "1.4.0"
