@@ -60,7 +60,7 @@ STANDARDS: Final[Mapping[Format, Standard]] = MappingProxyType(
             spec="Deno jsonc: JSON + comments + trailing commas",
             engine="jsonc-parser",
             crate="jsonc-parser",
-            version="0.33",
+            version="0.34",
             features=_F({Feature.NULL, Feature.BIGNUM, Feature.COMMENTS, Feature.TRAILING_COMMAS, Feature.STREAM}),
         ),
         Format.YAML: Standard(
@@ -84,7 +84,7 @@ STANDARDS: Final[Mapping[Format, Standard]] = MappingProxyType(
             spec="TOML v1.1",
             engine="toml (toml-rs)",
             crate="toml",
-            version="1.1",
+            version="1.2",
             features=_F({Feature.NONFINITE, Feature.COMMENTS, Feature.TRAILING_COMMAS, Feature.BOM_TOLERANT}),
         ),
         Format.INI: Standard(
