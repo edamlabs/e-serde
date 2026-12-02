@@ -211,7 +211,8 @@ boundaries are enforced by `tach`: `eserde` → `deps` → `providers` → `port
 
 Design rules: decoding is always Rust/C, validation is msgspec's or pydantic's —
 `type=` only routes the decoded tree. Round-trip losses are explicit: JSONC comments are
-dropped on dumps; TOML has no null; YAML non-scalar keys and multi-document streams are
+dropped on dumps; plain TOML `dumps` drops comments too (edit with `eserde.edit_toml` to keep them);
+TOML has no null; YAML non-scalar keys and multi-document streams are
 rejected.
 
 ## Development

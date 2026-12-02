@@ -1,0 +1,25 @@
+# Service configuration.
+# Leading comment block.
+
+title = "demo"   # inline on title
+debug = false
+
+[server]
+# the listen address
+host = "10.0.0.1"  # bind everywhere
+port = 8080
+
+  [server.tls]
+  enabled = true   # indented table keeps its indent
+  cert = "a.pem"
+
+# the workers
+[[worker]]
+name = "alpha"   # first worker
+threads = 2
+
+[[worker]]
+name = "beta"
+threads = 4
+
+# trailing comment at the end
