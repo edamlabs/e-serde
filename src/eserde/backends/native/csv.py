@@ -11,66 +11,81 @@ the inference is per cell, so mixed-kind columns may vary row to row.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, ClassVar
 
 from eserde import _native
 from eserde.backends.base import NativeCodec
-from eserde.infra.errors import LoadError
-from eserde.infra.formats import Format
+from eserde.backends.ports import NativeCsvModulePort
+from eserde.infra.errors import DumpError, LoadError
+from eserde.models.shared.format import Format
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from pathlib import Path
 
+    from eserde.backends.ports import NativeStreamPort
+    from eserde.models.shared.jsonable import Jsonable, JsonLike
 
-class _NativeCsvStreaming(NativeCodec):
+
+class _NativeCsvStreaming(NativeCodec[NativeCsvModulePort]):
     """Shared streaming surface: record-at-a-time iteration over the `csv` crate."""
 
-    def _common_create(self, open_stream: Callable[[], Iterator[Any]]) -> Iterator[Any]:
+    ##### PRIVATE #####
+
+    def _common_create(self, open_stream: Callable[[], NativeStreamPort]) -> NativeStreamPort:
         try:
             return open_stream()
         except ValueError as exc:
             msg = f"{self.format.value} decode failed: {exc}"
             raise LoadError(msg) from exc
 
-    def _common_guard(self, rows: Iterator[Any]) -> Iterator[Any]:
-        while True:
-            try:
-                row = next(rows)
-            except StopIteration:
-                return
-            except ValueError as exc:
-                msg = f"{self.format.value} decode failed: {exc}"
-                raise LoadError(msg) from exc
-            yield row
+    def _common_guard(self, rows: NativeStreamPort) -> Iterator[Jsonable]:
+        try:
+            yield from rows
+        except ValueError as exc:
+            msg = f"{self.format.value} decode failed: {exc}"
+            raise LoadError(msg) from exc
+
+    def _iterdumps_header(self, first: JsonLike) -> list[str]:
+        match first:
+            case Mapping():
+                return list(first)
+            case _:
+                msg = f"{self.format.value} dumps expects records that are mappings, got {type(first).__name__}"
+                raise DumpError(msg)
 
     ############################################################
 
-    def iterloads(self, data: bytes) -> Iterator[Any]:
+    ##### PUBLIC #####
+
+    def iterloads(self, data: bytes) -> Iterator[Jsonable]:
+        """Yield one decoded row at a time from an in-memory document."""
         return self._common_guard(self._common_create(lambda: self.backend.stream(data)))
 
-    def iterload_path(self, path: Path) -> Iterator[Any]:
+    def iterload_path(self, path: Path) -> Iterator[Jsonable]:
+        """Yield one decoded row at a time straight from a file."""
         return self._common_guard(self._common_create(lambda: self.backend.stream_at(str(path))))
 
-    def iterdumps(self, obj: Iterable[Any]) -> Iterator[bytes]:
+    def iterdumps(self, obj: Iterable[JsonLike]) -> Iterator[bytes]:
+        """Yield the header, then one encoded line per record; the first record names the columns."""
         rows = iter(obj)
         first = next(rows)
-        header = list(first.keys())
+        header = self._iterdumps_header(first)
         yield self.backend.dumps_header(header).encode()
         yield self.backend.dumps_row(header, 0, first).encode()
-        for number, row in enumerate(rows, 1):
-            yield self.backend.dumps_row(header, number, row).encode()
+        yield from (self.backend.dumps_row(header, number, row).encode() for number, row in enumerate(rows, 1))
 
 
 class NativeCsvCodec(_NativeCsvStreaming):
     """RFC 4180 loader/dumper backed by the `csv` Rust crate, comma-delimited."""
 
     format: ClassVar[Format] = Format.CSV
-    backend: ClassVar = _native.csv
+    backend = _native.csv
 
 
 class NativeTsvCodec(_NativeCsvStreaming):
     """RFC 4180 loader/dumper backed by the `csv` Rust crate, tab-delimited."""
 
     format: ClassVar[Format] = Format.TSV
-    backend: ClassVar = _native.tsv
+    backend = _native.tsv

@@ -29,16 +29,12 @@ fn join(a: Kind, b: Kind) -> Kind {
 }
 
 fn classify(text: &str) -> Kind {
-    if matches!(text, "true" | "false") {
-        Kind::Bool
-    } else if text.parse::<i64>().is_ok() {
-        Kind::Int
-    } else if is_digits(text) {
-        Kind::BigInt
-    } else if text.parse::<f64>().is_ok() {
-        Kind::Float
-    } else {
-        Kind::Str
+    match text {
+        "true" | "false" => Kind::Bool,
+        _ if text.parse::<i64>().is_ok() => Kind::Int,
+        _ if is_digits(text) => Kind::BigInt,
+        _ if text.parse::<f64>().is_ok() => Kind::Float,
+        _ => Kind::Str,
     }
 }
 
@@ -276,7 +272,7 @@ fn stream_from_path(path: &str, delimiter: u8) -> Result<CsvStream, String> {
     stream_reader(reader)
 }
 
-fn header_line(header: &[String], delimiter: u8) -> String {
+fn header_line(header: &[String], delimiter: u8) -> PyResult<String> {
     let mut out = Vec::new();
     for (index, name) in header.iter().enumerate() {
         if index > 0 {
@@ -285,7 +281,7 @@ fn header_line(header: &[String], delimiter: u8) -> String {
         write_field(&mut out, name, delimiter);
     }
     out.push(b'\n');
-    String::from_utf8(out).expect("header cells are valid utf-8")
+    String::from_utf8(out).map_err(|exc| PyValueError::new_err(exc.to_string()))
 }
 
 fn row_line(
@@ -351,22 +347,21 @@ fn write_cell(
     row: usize,
     column: &str,
 ) -> PyResult<()> {
-    let text: Cow<'_, str> = if value.is_none() {
-        Cow::Borrowed("")
-    } else if value.is_instance_of::<PyBool>() {
-        Cow::Borrowed(if value.extract::<bool>()? {
+    let text: Cow<'_, str> = match value {
+        _ if value.is_none() => Cow::Borrowed(""),
+        _ if value.is_instance_of::<PyBool>() => Cow::Borrowed(if value.extract::<bool>()? {
             "true"
         } else {
             "false"
-        })
-    } else if let Ok(text) = value.extract::<Cow<'_, str>>() {
-        text
-    } else if value.is_instance_of::<PyInt>() || value.is_instance_of::<PyFloat>() {
-        Cow::Owned(value.str()?.to_string())
-    } else {
-        return Err(PyTypeError::new_err(format!(
-            "record {row} column {column:?} is not a csv scalar"
-        )));
+        }),
+        _ if value.is_instance_of::<PyInt>() || value.is_instance_of::<PyFloat>() => {
+            Cow::Owned(value.str()?.to_string())
+        }
+        _ => value.extract::<Cow<'_, str>>().map_err(|_| {
+            PyTypeError::new_err(format!(
+                "record {row} column {column:?} is not a csv scalar"
+            ))
+        })?,
     };
     write_field(out, &text, delimiter);
     Ok(())
@@ -461,7 +456,7 @@ fn stream_at(path: &str) -> PyResult<CsvStream> {
 }
 
 #[pyfunction]
-fn dumps_header(header: Vec<String>) -> String {
+fn dumps_header(header: Vec<String>) -> PyResult<String> {
     header_line(&header, b',')
 }
 
@@ -496,7 +491,7 @@ fn stream_at_tsv(path: &str) -> PyResult<CsvStream> {
 
 #[pyfunction]
 #[pyo3(name = "dumps_header")]
-fn dumps_header_tsv(header: Vec<String>) -> String {
+fn dumps_header_tsv(header: Vec<String>) -> PyResult<String> {
     header_line(&header, b'\t')
 }
 

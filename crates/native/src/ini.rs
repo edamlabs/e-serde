@@ -9,9 +9,7 @@ type Sections = Vec<(String, Vec<(String, String)>)>;
 fn decode(input: &str) -> Result<Sections, String> {
     let input = input.trim_start_matches('\u{feff}');
     let conf = Ini::load_from_str(input).map_err(|exc| exc.to_string())?;
-    // rust-ini stores sections in an ordered multimap: repeated `[x]` blocks are
-    // separate entries. Fold them by name so a re-opened section merges into the
-    // first (configparser semantics) instead of replacing it and dropping keys.
+    // ### Repeated `[x]` blocks are separate multimap entries: fold them by name, as configparser does.
     let mut merged: Sections = Vec::new();
     let mut slots: HashMap<String, usize> = HashMap::new();
     for (name, props) in conf.iter() {
@@ -36,21 +34,25 @@ fn decode(input: &str) -> Result<Sections, String> {
     Ok(merged)
 }
 
+/// An INI value: the scalar kinds the format can carry, tried in this order.
+#[derive(FromPyObject)]
+enum Scalar {
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Text(String),
+}
+
 fn scalar_to_text(value: &Bound<'_, PyAny>) -> PyResult<String> {
-    let text = if let Ok(flag) = value.extract::<bool>() {
-        flag.to_string()
-    } else if let Ok(int) = value.extract::<i64>() {
-        int.to_string()
-    } else if let Ok(float) = value.extract::<f64>() {
-        float.to_string()
-    } else if let Ok(text) = value.extract::<String>() {
-        text
-    } else {
-        return Err(PyTypeError::new_err(
-            "INI values must be str, int, float or bool",
-        ));
-    };
-    Ok(text)
+    let scalar = value
+        .extract::<Scalar>()
+        .map_err(|_| PyTypeError::new_err("INI values must be str, int, float or bool"))?;
+    Ok(match scalar {
+        Scalar::Bool(flag) => flag.to_string(),
+        Scalar::Int(int) => int.to_string(),
+        Scalar::Float(float) => float.to_string(),
+        Scalar::Text(text) => text,
+    })
 }
 
 fn encode(obj: &Bound<'_, PyAny>) -> Result<String, PyErr> {

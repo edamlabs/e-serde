@@ -2,25 +2,28 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
 from eserde.backends.msgspec.json import MsgspecJsonCodec
 from eserde.backends.native.toml import NativeTomlCodec
-from eserde.backends.registry import CodecRegistry, build_default_registry, default_registry
+from eserde.backends.registry import CodecRegistry, default_registry
 from eserde.infra.errors import CodecError
-from eserde.infra.formats import Format
-from eserde.infra.protocols import Codec
+from eserde.models.shared.format import Format
+from eserde.ports.providers import CodecPort
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable, JsonLike
 
 
 class _StubJsonCodec:
     format: ClassVar[Format] = Format.JSON
 
-    def loads(self, data: bytes) -> Any:
+    def loads(self, data: bytes) -> Jsonable:
         return {"stub": True}
 
-    def dumps(self, obj: Any) -> bytes:
+    def dumps(self, obj: JsonLike) -> bytes:
         return b'{"stub":true}'
 
 
@@ -29,7 +32,7 @@ async def test_default_registry_covers_all_formats() -> None:
 
 
 async def test_default_backends_are_msgspec_json_and_native_rest() -> None:
-    registry = build_default_registry()
+    registry = CodecRegistry.default()
     assert isinstance(registry.get(Format.JSON), MsgspecJsonCodec)
     assert isinstance(registry.get(Format.TOML), NativeTomlCodec)
 
@@ -86,7 +89,7 @@ async def test_has_reflects_registration() -> None:
 
 
 async def test_stub_codec_is_runtime_checkable() -> None:
-    assert isinstance(_StubJsonCodec(), Codec)
+    assert isinstance(_StubJsonCodec(), CodecPort)
 
 
 async def test_register_explicit_format_overrides_codec_format() -> None:

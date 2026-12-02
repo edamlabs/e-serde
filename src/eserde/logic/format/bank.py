@@ -1,6 +1,6 @@
 """Machine-readable spec contract: what each format claims to support.
 
-`test_standards.py` verifies every claim against live behaviour, so a
+`test_bank.py` verifies every claim against live behaviour, so a
 documentation promise can never drift from what the codecs actually do.
 `version` is cross-checked against `Cargo.lock` / installed metadata: bumping
 an engine fails CI until the claims for that format are re-verified.
@@ -11,15 +11,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+_F = frozenset
+
 
 class Feature(StrEnum):
+    """A capability a format may claim; each claim is verified against live behaviour."""
+
     NULL = auto()
     NONFINITE = auto()
     BIGNUM = auto()
@@ -34,6 +38,8 @@ class Feature(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Standard:
+    """What one format promises: its spec, its engine and the features it supports."""
+
     spec: str
     engine: str
     crate: str
@@ -41,9 +47,7 @@ class Standard:
     features: frozenset[Feature]
 
 
-_F = frozenset
-
-STANDARDS: Mapping[Format, Standard] = MappingProxyType(
+STANDARDS: Final[Mapping[Format, Standard]] = MappingProxyType(
     {
         Format.JSON: Standard(
             spec="RFC 8259",

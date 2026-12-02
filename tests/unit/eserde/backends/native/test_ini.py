@@ -6,7 +6,7 @@ import pytest
 
 from eserde.backends.native.ini import NativeIniCodec
 from eserde.infra.errors import DumpError, LoadError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
 
 
 @pytest.fixture

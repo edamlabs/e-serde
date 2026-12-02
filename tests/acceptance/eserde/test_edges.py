@@ -31,7 +31,7 @@ from eserde import DumpError, Format, LoadError, dumps, loads
     ],
     ids=["neg-zero", "dup-keys-last-wins", "bignum-exact", "nested", "floats"],
 )
-def test_loads_json_ok(raw: bytes, expected: object) -> None:
+async def test_loads_json_ok(raw: bytes, expected: object) -> None:
     assert loads(raw, format=Format.JSON) == expected
 
 
@@ -50,12 +50,12 @@ def test_loads_json_ok(raw: bytes, expected: object) -> None:
         "leading-zero",
     ],
 )
-def test_loads_json_rejects(raw: bytes) -> None:
+async def test_loads_json_rejects(raw: bytes) -> None:
     with pytest.raises(LoadError):
         loads(raw, format=Format.JSON)
 
 
-def test_loads_json_deep_nesting_survives() -> None:
+async def test_loads_json_deep_nesting_survives() -> None:
     depth = 1000
     assert loads(b"[" * depth + b"]" * depth, format=Format.JSON) is not None
 
@@ -68,11 +68,11 @@ def test_loads_json_deep_nesting_survives() -> None:
     [b'{"a":1}//x', b"[1,2,]", b"/*lead*/[1]", b'{"a":/*mid*/1}'],
     ids=["comment-no-eol", "trailing-comma", "leading-block", "inline-block"],
 )
-def test_loads_jsonc_tolerates(raw: bytes) -> None:
+async def test_loads_jsonc_tolerates(raw: bytes) -> None:
     loads(raw, format=Format.JSONC)
 
 
-def test_loads_jsonc_nested_block_not_supported() -> None:
+async def test_loads_jsonc_nested_block_not_supported() -> None:
     with pytest.raises(LoadError):
         loads(b'{"a":1}/*/*x*/y*/', format=Format.JSONC)
 
@@ -80,7 +80,7 @@ def test_loads_jsonc_nested_block_not_supported() -> None:
 ##### YAML — PyYAML/serde_yaml/saphyr-derived edges #####
 
 
-def test_loads_yaml_tabs_rejected() -> None:
+async def test_loads_yaml_tabs_rejected() -> None:
     with pytest.raises(LoadError):
         loads(b"a:\n\tb: 1\n", format=Format.YAML)
 
@@ -108,7 +108,7 @@ def test_loads_yaml_tabs_rejected() -> None:
         "crlf",
     ],
 )
-def test_loads_yaml_core_schema(raw: bytes, expected: dict) -> None:
+async def test_loads_yaml_core_schema(raw: bytes, expected: dict) -> None:
     result = loads(raw, format=Format.YAML)
     for key, value in expected.items():
         if isinstance(value, float) and math.isnan(value):
@@ -117,27 +117,27 @@ def test_loads_yaml_core_schema(raw: bytes, expected: dict) -> None:
             assert result[key] == value
 
 
-def test_loads_yaml_bignum_loses_to_float_engine_limit() -> None:
+async def test_loads_yaml_bignum_loses_to_float_engine_limit() -> None:
     assert loads(b"a: " + b"9" * 29, format=Format.YAML) == {"a": 1e29}
 
 
-def test_loads_yaml_empty_stream_rejected() -> None:
+async def test_loads_yaml_empty_stream_rejected() -> None:
     with pytest.raises(LoadError):
         loads(b"", format=Format.YAML)
 
 
-def test_loads_yaml_explicit_null_doc() -> None:
+async def test_loads_yaml_explicit_null_doc() -> None:
     assert loads(b"---\n", format=Format.YAML) is None
 
 
-def test_loads_yaml_billion_laughs_aborts_on_budget() -> None:
+async def test_loads_yaml_billion_laughs_aborts_on_budget() -> None:
     doc = "l0: &l0 [a,b,c,d,e,f,g,h]\n"
     doc += "".join(f"l{i}: &l{i} [" + ",".join(f"*l{i - 1}" for _ in range(8)) + "]\n" for i in range(1, 25))
     with pytest.raises(LoadError, match="budget"):
         loads(doc.encode(), format=Format.YAML)
 
 
-def test_loads_yaml_ordinary_alias_ok() -> None:
+async def test_loads_yaml_ordinary_alias_ok() -> None:
     assert loads(b"a: &x {k: 1}\nb: *x\n", format=Format.YAML) == {"a": {"k": 1}, "b": {"k": 1}}
 
 
@@ -154,7 +154,7 @@ def test_loads_yaml_ordinary_alias_ok() -> None:
     ],
     ids=["bom-ok", "datetime-iso-string", "line-sep-kept", "empty-ok"],
 )
-def test_loads_toml_ok(raw: bytes, expected: dict) -> None:
+async def test_loads_toml_ok(raw: bytes, expected: dict) -> None:
     assert loads(raw, format=Format.TOML) == expected
 
 
@@ -163,7 +163,7 @@ def test_loads_toml_ok(raw: bytes, expected: dict) -> None:
     [b"a = 1\na = 2\n", b"[a]\nb = 1\n[a]\nc = 2\n", b"[a" + b".a" * 500 + b"]\nk=1\n"],
     ids=["dup-key", "dup-table", "deep-tables-recursion"],
 )
-def test_loads_toml_rejects(raw: bytes) -> None:
+async def test_loads_toml_rejects(raw: bytes) -> None:
     with pytest.raises(LoadError):
         loads(raw, format=Format.TOML)
 
@@ -194,11 +194,11 @@ def test_loads_toml_rejects(raw: bytes) -> None:
         "unicode",
     ],
 )
-def test_loads_ini_ok(raw: bytes, expected: dict) -> None:
+async def test_loads_ini_ok(raw: bytes, expected: dict) -> None:
     assert loads(raw, format=Format.INI) == expected
 
 
-def test_loads_ini_preamble_rejected() -> None:
+async def test_loads_ini_preamble_rejected() -> None:
     with pytest.raises(LoadError):
         loads(b"k=v\n", format=Format.INI)
 
@@ -206,7 +206,7 @@ def test_loads_ini_preamble_rejected() -> None:
 ##### typed validation across the strict boundary #####
 
 
-def test_loads_ini_strict_typed_rejects_string_int() -> None:
+async def test_loads_ini_strict_typed_rejects_string_int() -> None:
     class Svc(msgspec.Struct):
         port: int
 
@@ -214,7 +214,7 @@ def test_loads_ini_strict_typed_rejects_string_int() -> None:
         loads(b"[s]\nport=8080\n", format=Format.INI, type=dict[str, Svc])
 
 
-def test_loads_ini_coerced_typed() -> None:
+async def test_loads_ini_coerced_typed() -> None:
     class Svc(msgspec.Struct):
         port: int
 
@@ -229,63 +229,63 @@ def test_loads_ini_coerced_typed() -> None:
     [{"x": float("nan")}, {"x": float("inf")}, {"x": -float("inf")}],
     ids=["nan", "inf", "neg-inf"],
 )
-def test_dumps_json_nonfinite_becomes_null(obj: dict) -> None:
+async def test_dumps_json_nonfinite_becomes_null(obj: dict) -> None:
     assert loads(dumps(obj, format=Format.JSON), format=Format.JSON) == {"x": None}
 
 
-def test_dumps_json_bignum_exact() -> None:
+async def test_dumps_json_bignum_exact() -> None:
     assert dumps({"x": 2**200}, format=Format.JSON) == b'{"x":' + str(2**200).encode() + b"}"
 
 
 @pytest.mark.parametrize("fmt", [Format.JSON, Format.YAML, Format.TOML, Format.JSONC])
-def test_dumps_lone_surrogate_raises_dump_error(fmt: Format) -> None:
+async def test_dumps_lone_surrogate_raises_dump_error(fmt: Format) -> None:
     with pytest.raises(DumpError):
         dumps({"x": "\ud800"}, format=fmt)
 
 
-def test_dumps_tuple_key_stringified() -> None:
+async def test_dumps_tuple_key_stringified() -> None:
     assert loads(dumps({(1, 2): "x"}, format=Format.YAML), format=Format.YAML) == {"[1, 2]": "x"}
 
 
-def test_dumps_empty_root() -> None:
+async def test_dumps_empty_root() -> None:
     assert dumps({}, format=Format.JSON) == b"{}"
 
 
 ##### numeric fidelity — the Node intermediate #####
 
 
-def test_bigint_exact_roundtrip_jsonc() -> None:
+async def test_bigint_exact_roundtrip_jsonc() -> None:
     tree = {"x": int("9" * 40)}
     assert loads(dumps(tree, format=Format.JSONC), format=Format.JSONC) == tree
 
 
-def test_dumps_yaml_writes_bignum_digits_exactly() -> None:
+async def test_dumps_yaml_writes_bignum_digits_exactly() -> None:
     digits = int("9" * 40)
     assert dumps({"x": digits}, format=Format.YAML) == f"x: {'9' * 40}\n".encode()
 
 
-def test_loads_jsonc_bignum_exact() -> None:
+async def test_loads_jsonc_bignum_exact() -> None:
     assert loads(b"9" * 40, format=Format.JSONC) == int("9" * 40)
 
 
 @pytest.mark.parametrize("fmt", [Format.YAML, Format.TOML])
-def test_nonfinite_floats_survive_roundtrip(fmt: Format) -> None:
+async def test_nonfinite_floats_survive_roundtrip(fmt: Format) -> None:
     tree = {"pos": math.inf, "neg": -math.inf}
     result = loads(dumps(tree, format=fmt), format=fmt)
     assert result["pos"] == math.inf
     assert result["neg"] == -math.inf
 
 
-def test_dumps_toml_bignum_raises_loudly() -> None:
+async def test_dumps_toml_bignum_raises_loudly() -> None:
     with pytest.raises(DumpError, match="64-bit"):
         dumps({"x": 2**130}, format=Format.TOML)
 
 
-def test_jsonc_string_escaping_exact() -> None:
+async def test_jsonc_string_escaping_exact() -> None:
     tree = {"k": 'a\n"b\t\\c\x01ünïcødé ✓'}
     assert loads(dumps(tree, format=Format.JSONC), format=Format.JSONC) == tree
 
 
-def test_jsonc_empty_document_rejected() -> None:
+async def test_jsonc_empty_document_rejected() -> None:
     with pytest.raises(LoadError, match="empty"):
         loads(b"", format=Format.JSONC)

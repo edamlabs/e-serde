@@ -1,4 +1,4 @@
-.PHONY: build build-release test lint format types arch check cargo-fmt clean release bench docs docs-serve docs-formats stress
+.PHONY: build build-release test lint format types arch check cargo-fmt clean release bench docs docs-serve docs-formats stress law
 
 build:            ## compile native extension into the venv (debug)
 	uv run maturin develop
@@ -21,7 +21,10 @@ types:            ## static type checking
 arch:             ## enforce import boundaries
 	uv run tach check
 
-check: lint format types arch test   ## everything CI runs
+law:              ## e-law doctrine gate
+	uv run law check
+
+check: lint format types arch law test   ## everything CI runs
 
 cargo-fmt:        ## format rust sources
 	cargo fmt --all

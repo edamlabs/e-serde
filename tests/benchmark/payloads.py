@@ -15,12 +15,13 @@ import io
 import json
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import rtoml
 import yaml
 
 from eserde import Format
+from eserde.models.shared.jsonable import Jsonable, JsonLike
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -38,7 +39,7 @@ _RESOURCE_NAMES: dict[Format, str] = {
     Format.TSV: "sample.tsv",
 }
 
-_TABLE: list[dict[str, Any]] = [
+_TABLE: list[dict[str, Jsonable]] = [
     {
         "sku": "VLN-001",
         "name": "Silmaril shard",
@@ -87,7 +88,20 @@ _TABLE: list[dict[str, Any]] = [
 ]
 
 
-def _csv_cell(value: Any) -> str:
+type Rows = list[dict[str, Jsonable]]
+type Sections = dict[str, dict[str, str]]
+type Doc = dict[str, Jsonable]
+
+
+class _CaseParser(configparser.ConfigParser):
+    """A `ConfigParser` that keeps the case of its keys."""
+
+    def optionxform(self, optionstr: str) -> str:
+        """The key as written."""
+        return optionstr
+
+
+def _csv_cell(value: Jsonable) -> str:
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -95,7 +109,7 @@ def _csv_cell(value: Any) -> str:
     return str(value)
 
 
-def _csv_render(rows: list[dict[str, Any]], delimiter: str) -> bytes:
+def _csv_render(rows: Rows, delimiter: str) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=delimiter, lineterminator="\n")
     writer.writerow(rows[0])
@@ -107,24 +121,21 @@ def _resource(fmt: Format) -> Path:
     return Path(__file__).resolve().parents[1] / "resources" / _RESOURCE_NAMES[fmt]
 
 
-@cache
-def _base_tree(fmt: Format) -> Any:
-    if fmt in (Format.CSV, Format.TSV):
-        return [dict(row) for row in _TABLE]
-    if fmt is Format.INI:
-        return _read_ini(_resource(fmt).read_bytes())
-    tree = json.loads(_resource(Format.JSON).read_bytes())
-    return _drop_nulls(tree) if fmt is Format.TOML else tree
-
-
-def _read_ini(data: bytes) -> dict[str, dict[str, str]]:
-    parser = configparser.ConfigParser()
-    parser.optionxform = str  # type: ignore
+def _read_ini(data: bytes) -> Sections:
+    parser = _CaseParser()
     parser.read_string(data.decode())
     return {section: dict(parser[section]) for section in parser.sections()}
 
 
-def _clone(value: Any, generation: int) -> Any:
+def _drop_nulls(obj: Jsonable) -> Jsonable:
+    if isinstance(obj, dict):
+        return {key: _drop_nulls(value) for key, value in obj.items() if value is not None}
+    if isinstance(obj, list):
+        return [_drop_nulls(value) for value in obj]
+    return obj
+
+
+def _clone(value: Jsonable, generation: int) -> Jsonable:
     """Copy of a sample node, shifting identity-bearing strings by replication round."""
     if isinstance(value, dict):
         return {key: _clone(item, generation) for key, item in value.items()}
@@ -135,40 +146,64 @@ def _clone(value: Any, generation: int) -> Any:
     return value
 
 
-def _scale(fmt: Format, reps: int) -> Any:
-    base = _base_tree(fmt)
-    if fmt in (Format.CSV, Format.TSV):
-        return [
-            {**row, "sku": f"{row['sku']}-{gen:03d}", "qty": int(row["qty"]) + gen}
-            for gen in range(reps + 1)
-            for row in base
-        ]
-    if fmt is Format.INI:
-        scaled = {key: value for key, value in base.items() if not key.startswith("entry.")}
-        sections = {key: value for key, value in base.items() if key.startswith("entry.")}
-        for generation in range(reps):
-            for name, fields in sections.items():
-                clone = {key: (f"{value}-{generation}" if key == "name" else value) for key, value in fields.items()}
-                scaled[f"{name}-{generation:03d}" if generation else name] = clone
-        return scaled
+@cache
+def _base_doc(fmt: Format) -> Doc:
+    tree: Doc = json.loads(_resource(Format.JSON).read_bytes())
+    pruned = _drop_nulls(tree)
+    return pruned if fmt is Format.TOML and isinstance(pruned, dict) else tree
+
+
+def _scale_rows(reps: int) -> Rows:
+    return [
+        {**row, "sku": f"{row['sku']}-{gen:03d}", "qty": int(str(row["qty"])) + gen}
+        for gen in range(reps + 1)
+        for row in _TABLE
+    ]
+
+
+def _scale_sections(base: Sections, reps: int) -> Sections:
+    scaled = {key: value for key, value in base.items() if not key.startswith("entry.")}
+    sections = {key: value for key, value in base.items() if key.startswith("entry.")}
+    for generation in range(reps):
+        for name, fields in sections.items():
+            clone = {key: (f"{value}-{generation}" if key == "name" else value) for key, value in fields.items()}
+            scaled[f"{name}-{generation:03d}" if generation else name] = clone
+    return scaled
+
+
+def _scale_doc(base: Doc, reps: int) -> Doc:
     entries = base["entries"]
-    grown = [dict(entry) for entry in entries] + [_clone(entry, gen) for gen in range(1, reps) for entry in entries]
+    assert isinstance(entries, list)
+    grown = [dict(entry) for entry in entries if isinstance(entry, dict)] + [
+        _clone(entry, gen) for gen in range(1, reps) for entry in entries
+    ]
     return {**base, "entries": grown}
 
 
-def _drop_nulls(obj: Any) -> Any:
-    if isinstance(obj, dict):
-        return {key: _drop_nulls(value) for key, value in obj.items() if value is not None}
-    if isinstance(obj, list):
-        return [_drop_nulls(value) for value in obj]
-    return obj
+@cache
+def _base_tree(fmt: Format) -> JsonLike:
+    match fmt:
+        case Format.CSV | Format.TSV:
+            return [dict(row) for row in _TABLE]
+        case Format.INI:
+            return _read_ini(_resource(fmt).read_bytes())
+        case _:
+            return _base_doc(fmt)
 
 
-def _json_render(tree: Any) -> bytes:
+def _scale(fmt: Format, reps: int) -> JsonLike:
+    if fmt in (Format.CSV, Format.TSV):
+        return _scale_rows(reps)
+    if fmt is Format.INI:
+        return _scale_sections(_read_ini(_resource(fmt).read_bytes()), reps)
+    return _scale_doc(_base_doc(fmt), reps)
+
+
+def _json_render(tree: JsonLike) -> bytes:
     return json.dumps(tree, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def _jsonc_render(tree: Any) -> bytes:
+def _jsonc_render(tree: JsonLike) -> bytes:
     lines = json.dumps(tree, indent=1, ensure_ascii=False).splitlines()
     out: list[str] = ["// e-serde jsonc benchmark payload"]
     for offset, line in enumerate(lines):
@@ -178,36 +213,38 @@ def _jsonc_render(tree: Any) -> bytes:
     return "\n".join(out).encode()
 
 
-def _yaml_render(tree: Any) -> bytes:
+def _yaml_render(tree: JsonLike) -> bytes:
     return yaml.safe_dump(tree, allow_unicode=True, default_flow_style=False, sort_keys=False).encode()
 
 
-def _toml_render(tree: Any) -> bytes:
+def _toml_render(tree: JsonLike) -> bytes:
     return rtoml.dumps(tree).encode()
 
 
-def _ini_render(tree: dict[str, dict[str, str]]) -> bytes:
-    parser = configparser.ConfigParser()
-    parser.optionxform = str  # type: ignore
+def _ini_render(tree: Sections) -> bytes:
+    parser = _CaseParser()
     parser.read_dict(tree)
     buf = io.StringIO()
     parser.write(buf)
     return buf.getvalue().encode()
 
 
-_RENDERERS: dict[Format, Callable[[Any], bytes]] = {
+_DOC_RENDERERS: dict[Format, Callable[[JsonLike], bytes]] = {
     Format.JSON: _json_render,
     Format.JSONC: _jsonc_render,
     Format.YAML: _yaml_render,
     Format.TOML: _toml_render,
-    Format.INI: _ini_render,
-    Format.CSV: lambda tree: _csv_render(tree, ","),
-    Format.TSV: lambda tree: _csv_render(tree, "\t"),
 }
 
 
 def _render(fmt: Format, reps: int) -> bytes:
-    return _RENDERERS[fmt](_scale(fmt, reps))
+    match fmt:
+        case Format.CSV | Format.TSV:
+            return _csv_render(_scale_rows(reps), "," if fmt is Format.CSV else "\t")
+        case Format.INI:
+            return _ini_render(_scale_sections(_read_ini(_resource(fmt).read_bytes()), reps))
+        case _:
+            return _DOC_RENDERERS[fmt](_scale_doc(_base_doc(fmt), reps))
 
 
 @cache
@@ -235,11 +272,9 @@ def payload(fmt: Format, size: Size) -> bytes:
 
 
 @cache
-def source_tree(fmt: Format, size: Size) -> Any:
+def source_tree(fmt: Format, size: Size) -> JsonLike:
     """Cached dict every dump rival must serialize (same shape as `payload`)."""
-    if size == "1kb":
-        return _base_tree(fmt)
-    return _scale(fmt, _reps_for(fmt, size))
+    return _base_tree(fmt) if size == "1kb" else _scale(fmt, _reps_for(fmt, size))
 
 
 def sizes() -> tuple[Size, ...]:

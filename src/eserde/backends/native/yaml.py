@@ -9,11 +9,12 @@ from typing import ClassVar
 
 from eserde import _native
 from eserde.backends.base import NativeCodec
-from eserde.infra.formats import Format
+from eserde.backends.ports import NativeModulePort
+from eserde.models.shared.format import Format
 
 
-class NativeYamlCodec(NativeCodec):
+class NativeYamlCodec(NativeCodec[NativeModulePort]):
     """YAML 1.2 loader/dumper backed by the `saphyr` Rust crate."""
 
     format: ClassVar[Format] = Format.YAML
-    backend: ClassVar = _native.yaml
+    backend = _native.yaml

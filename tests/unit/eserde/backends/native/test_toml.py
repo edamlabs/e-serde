@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from eserde.backends.native.toml import NativeTomlCodec
 from eserde.infra.errors import DumpError, LoadError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import Jsonable
 
 
 @pytest.fixture
@@ -18,13 +23,15 @@ async def test_codec_format_is_toml() -> None:
     assert NativeTomlCodec.format is Format.TOML
 
 
-async def test_roundtrip_nested(codec: NativeTomlCodec, nested_payload: dict[str, object]) -> None:
+async def test_roundtrip_nested(codec: NativeTomlCodec, nested_payload: dict[str, Jsonable]) -> None:
     assert codec.loads(codec.dumps(nested_payload)) == nested_payload
 
 
 async def test_loads_preserves_document_order(codec: NativeTomlCodec) -> None:
     data = b"z = 1\n[bravo]\nx = 1\n[alpha]\ny = 2\n"
-    assert list(codec.loads(data)) == ["z", "bravo", "alpha"]
+    loaded = codec.loads(data)
+    assert isinstance(loaded, dict)
+    assert list(loaded) == ["z", "bravo", "alpha"]
 
 
 async def test_loads_datetime_as_iso_string(codec: NativeTomlCodec) -> None:

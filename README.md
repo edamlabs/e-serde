@@ -153,7 +153,7 @@ missing). The full guide lives at [edamlabs.github.io/e-serde](https://edamlabs.
 | CSV    | `.csv`                | RFC 4180                   | `csv` 1.4              | `list[dict]`, polars-style inference |
 | TSV    | `.tsv`                | RFC 4180 (tab)             | `csv` 1.4              | same codec, tab-delimited            |
 
-The contract lives in code — `eserde.STANDARDS` — and `test_standards.py` executes every
+The contract lives in code — `eserde.STANDARDS` — and `test_bank.py` executes every
 claim against the live codecs and the lockfiles. Bumping an engine or changing a format
 capability is a deliberate act, never silent drift. Full per-format pages (capabilities,
 limits, examples): [docs → Formats](https://edamlabs.github.io/e-serde/formats/).
@@ -190,18 +190,23 @@ GIL). More charts in [`assets/benchmarks/`](assets/benchmarks/):
 crates/native/          single Rust cdylib, one submodule per format
 src/eserde/
   __init__.py           the one façade: import eserde; eserde.loads(...)
-  infra/                contracts with zero internal deps: errors, formats, io, protocols
+  compat.py             the `json` drop-in
+  infra/                errors, with zero internal deps
+  models/shared/        the format enum and the primitive tree every codec speaks
+  ports/                the codec contracts (`CodecPort`, `StreamingCodecPort`)
+  ops/                  parsing primitives, agnostic of the product
   backends/             one folder per engine: native/ (Rust), msgspec/ (C) + registry
-  logic/                the facade functions: loads/dumps/load/dump/async + Jsonable encoder
+  logic/                one folder per concern: document (the verbs), embed, encode, format, interpolate
 tests/
   unit/eserde/          exact mirror of src
+  acceptance/           release hygiene, cross-format fixtures, the adversarial corpus
   benchmark/            rival matrix + report renderer
   resources/            canonical sample.* fixtures
 docs/                   Zensical site
 ```
 
 Only the package root has an `__init__.py`; every subpackage is a namespace folder. Import
-boundaries are enforced by `tach`: `eserde` → `logic` → `backends` → `infra`/`_native`.
+boundaries are enforced by `tach`: `eserde` → `logic` → `backends` → `ports`/`models`/`infra`/`_native`.
 
 Design rules: decoding is always Rust/C, validation is msgspec's or pydantic's —
 `type=` only routes the decoded tree. Round-trip losses are explicit: JSONC comments are

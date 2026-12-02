@@ -1,6 +1,6 @@
 """Regenerate docs/formats/*.md from the eserde.STANDARDS contract.
 
-Run via `make docs-formats` after changing standards.py; test_standards checks the pages are not stale.
+Run via `make docs-formats` after changing the standards bank (logic/format/bank.py); test_bank checks the pages are not stale.
 """
 
 import pathlib
@@ -81,62 +81,68 @@ def snippet(fmt: Format) -> str:
     }[fmt]
 
 
-index = [
-    "# Formats",
-    "",
-    "e-serde speaks every format through its own pinned engine. Each page states the **spec**",
-    "implemented, the **engine** behind it — exact version, enforced against the lockfiles by the",
-    "test-suite — and the **capabilities** that can be relied on.",
-    "",
-    "| Format | Spec | Engine | Version |",
-    "| --- | --- | --- | --- |",
-]
-for fmt in Format:
-    s = STANDARDS[fmt]
-    index.append(f"| [{fmt.value.upper()}]({fmt.value}.md) | {s.spec} | `{s.engine}` | {s.version} |")
-index += [
-    "",
-    "The capability contract lives in code — `eserde.STANDARDS` — and every claim is executed",
-    "against the live codecs by `test_standards.py`. The pages below mirror that contract.",
-    "",
-]
-pathlib.Path("docs/formats/index.md").write_text("\n".join(index))
-
-for fmt in Format:
-    s = STANDARDS[fmt]
-    lines = [
-        f"# {fmt.value.upper()}",
+def main() -> None:
+    """Write the index page and one page per format from the `STANDARDS` contract."""
+    index = [
+        "# Formats",
         "",
-        f"> **Spec:** {s.spec}",
-        f"> **Engine:** `{s.engine}` {s.version}",
-        f"> **Backend:** `{BACKEND[fmt]}`",
+        "e-serde speaks every format through its own pinned engine. Each page states the **spec**",
+        "implemented, the **engine** behind it — exact version, enforced against the lockfiles by the",
+        "test-suite — and the **capabilities** that can be relied on.",
         "",
-        "## Capabilities",
-        "",
-        "| Feature | Supported | Behaviour |",
-        "| --- | --- | --- |",
+        "| Format | Spec | Engine | Version |",
+        "| --- | --- | --- | --- |",
     ]
-    for feature in Feature:
-        name, how = DESC[feature]
-        state = "yes" if feature in s.features else "—"
-        behaviour = how if feature in s.features else ABSENT
-        lines.append(f"| {name} | {state} | {behaviour} |")
-    lines += [
+    for fmt in Format:
+        s = STANDARDS[fmt]
+        index.append(f"| [{fmt.value.upper()}]({fmt.value}.md) | {s.spec} | `{s.engine}` | {s.version} |")
+    index += [
         "",
-        "## Example",
-        "",
-        "```python",
-        "import eserde",
-        "from eserde import Format",
-        "",
-        snippet(fmt),
-        "```",
-        "",
-        "## Limits and guarantees",
+        "The capability contract lives in code — `eserde.STANDARDS` — and every claim is executed",
+        "against the live codecs by `test_bank.py`. The pages below mirror that contract.",
         "",
     ]
-    lines += [f"- {t}" for t in LIMITS[fmt]]
-    lines += ["", "Back to [all formats](index.md).", ""]
-    pathlib.Path(f"docs/formats/{fmt.value}.md").write_text("\n".join(lines))
+    pathlib.Path("docs/formats/index.md").write_text("\n".join(index))
 
-sys.stdout.write(f"generated {len(list(pathlib.Path('docs/formats').glob('*.md')))} pages\n")
+    for fmt in Format:
+        s = STANDARDS[fmt]
+        lines = [
+            f"# {fmt.value.upper()}",
+            "",
+            f"> **Spec:** {s.spec}",
+            f"> **Engine:** `{s.engine}` {s.version}",
+            f"> **Backend:** `{BACKEND[fmt]}`",
+            "",
+            "## Capabilities",
+            "",
+            "| Feature | Supported | Behaviour |",
+            "| --- | --- | --- |",
+        ]
+        for feature in Feature:
+            name, how = DESC[feature]
+            state = "yes" if feature in s.features else "—"
+            behaviour = how if feature in s.features else ABSENT
+            lines.append(f"| {name} | {state} | {behaviour} |")
+        lines += [
+            "",
+            "## Example",
+            "",
+            "```python",
+            "import eserde",
+            "from eserde import Format",
+            "",
+            snippet(fmt),
+            "```",
+            "",
+            "## Limits and guarantees",
+            "",
+        ]
+        lines += [f"- {t}" for t in LIMITS[fmt]]
+        lines += ["", "Back to [all formats](index.md).", ""]
+        pathlib.Path(f"docs/formats/{fmt.value}.md").write_text("\n".join(lines))
+
+    sys.stdout.write(f"generated {len(list(pathlib.Path('docs/formats').glob('*.md')))} pages\n")
+
+
+if __name__ == "__main__":
+    main()

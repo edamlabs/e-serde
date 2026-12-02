@@ -26,9 +26,9 @@ def _changelog_head() -> str:
     return found.group(1)
 
 
-def test_changelog_head_matches_cargo_version() -> None:
+async def test_changelog_head_matches_cargo_version() -> None:
     assert _changelog_head() == _cargo_version()
 
 
-def test_changelog_is_not_stale() -> None:
+async def test_changelog_is_not_stale() -> None:
     assert "release-plz" not in (REPO / "CHANGELOG.md").read_text(encoding="utf-8").lower()

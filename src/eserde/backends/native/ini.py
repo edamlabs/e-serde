@@ -8,21 +8,26 @@ type them with `msgspec` + `type=`.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from eserde import _native
 from eserde.backends.base import NativeCodec
+from eserde.backends.ports import NativeModulePort
 from eserde.infra.errors import DumpError
-from eserde.infra.formats import Format
+from eserde.models.shared.format import Format
+
+if TYPE_CHECKING:
+    from eserde.models.shared.jsonable import JsonLike
 
 
-class NativeIniCodec(NativeCodec):
+class NativeIniCodec(NativeCodec[NativeModulePort]):
     """INI loader/dumper backed by the `rust-ini` crate."""
 
     format: ClassVar[Format] = Format.INI
-    backend: ClassVar = _native.ini
+    backend = _native.ini
 
-    def dumps(self, obj: Any) -> bytes:
+    def dumps(self, obj: JsonLike) -> bytes:
+        """Encode a mapping of sections; anything else is rejected."""
         if not isinstance(obj, dict):
             msg = f"INI dumps expects a mapping of sections, got {type(obj).__name__}"
             raise DumpError(msg)

@@ -1,4 +1,4 @@
-"""Verifies every claim in ``eserde.infra.standards`` against live behaviour.
+"""Verifies every claim in ``eserde.logic.format.bank`` against live behaviour.
 
 Each (format, feature) cell is probed and asserted equal to the documented
 claim — in both directions: an unclaimed feature that starts working is as
@@ -18,10 +18,11 @@ from pathlib import Path
 import pytest
 
 from eserde import dumps, iloads, loads
-from eserde.infra.formats import Format
-from eserde.infra.standards import STANDARDS, Feature
+from eserde.infra.errors import LoaderError
+from eserde.logic.format.bank import STANDARDS, Feature
+from eserde.models.shared.format import Format
 
-REPO = Path(__file__).resolve().parents[4]
+REPO = Path(__file__).resolve().parents[5]
 
 DESC_LABEL = {
     Feature.NULL: "`null` values",
@@ -42,7 +43,7 @@ type Probe = Callable[[Format], bool]
 def _safe(fn: Callable[[], bool]) -> bool:
     try:
         return fn()
-    except Exception:  # noqa: BLE001 — a failing probe simply means "not supported"
+    except LoaderError, TypeError, LookupError:
         return False
 
 
@@ -158,17 +159,17 @@ _CELLS = [(fmt, feature) for fmt in Format for feature in _PROBES]
 
 
 @pytest.mark.parametrize(("fmt", "feature"), _CELLS, ids=[f"{fmt.value}-{feature.value}" for fmt, feature in _CELLS])
-def test_standard_claims_match_behaviour(fmt: Format, feature: Feature) -> None:
+async def test_standard_claims_match_behaviour(fmt: Format, feature: Feature) -> None:
     claimed = feature in STANDARDS[fmt].features
     assert _PROBES[feature](fmt) is claimed, f"{fmt.value}: {feature.value} claimed={claimed}"
 
 
-def test_every_format_has_a_standard() -> None:
+async def test_every_format_has_a_standard() -> None:
     assert set(STANDARDS) == set(Format)
 
 
 @pytest.mark.parametrize("fmt", list(Format), ids=lambda f: f.value)
-def test_engine_version_matches_lockfile(fmt: Format) -> None:
+async def test_engine_version_matches_lockfile(fmt: Format) -> None:
     standard = STANDARDS[fmt]
     if standard.crate == "msgspec":
         installed = dist_version("msgspec")
@@ -181,7 +182,7 @@ def test_engine_version_matches_lockfile(fmt: Format) -> None:
 
 
 @pytest.mark.parametrize("fmt", list(Format), ids=[f.value for f in Format])
-def test_format_page_not_stale(fmt: Format) -> None:
+async def test_format_page_not_stale(fmt: Format) -> None:
     page = (REPO / "docs" / "formats" / f"{fmt.value}.md").read_text(encoding="utf-8")
     standard = STANDARDS[fmt]
     assert f"**Spec:** {standard.spec}" in page, f"docs/formats/{fmt.value}.md stale on spec"
