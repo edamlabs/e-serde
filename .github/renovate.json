@@ -7,6 +7,7 @@
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,
+  "minimumReleaseAge": "7 days",
   "enabledManagers": [
     "cargo",
     "github-actions",
