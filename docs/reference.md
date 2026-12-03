@@ -49,6 +49,17 @@ def aload(...) -> Awaitable[Any]: ...
 def adump(...) -> Awaitable[None]: ...
 def ailoads(...) -> AsyncIterator[Any]: ...     # like iloads
 def aidumps(...) -> AsyncIterator[bytes]: ...   # like idumps; obj may be async
+
+# format-preserving TOML — comments, key order and whitespace survive an edit
+def edit_toml(source: bytes | str | Path) -> TomlEdit: ...
+
+class TomlEdit(MutableMapping[str, Any]):   # the whole document, or a live view of one table
+    @classmethod
+    def parse(cls, text: str) -> TomlEdit: ...   # LoadError on invalid TOML
+    def __getitem__(self, key: str | tuple[str | int, ...]) -> Any: ...    # a table comes back as a TomlEdit view
+    def __setitem__(self, key: str | tuple[str | int, ...], value: Any) -> None: ...   # DumpError: None, > i64
+    def __delitem__(self, key: str | tuple[str | int, ...]) -> None: ...
+    def render(self) -> str: ...   # the whole document back as text
 ```
 
 ## Options
