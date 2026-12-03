@@ -1,8 +1,8 @@
 """Supported structured data formats.
 
-Lives in `models/shared` because the backends, the ports and the logic all name it.
+Lives in `models/shared` because the adapters, the ports and the logic all name it.
 
-Serves 3 entities: compat, logic, main.
+Serves 4 entities: compat, logic, main, providers/adapters.
 """
 
 from __future__ import annotations

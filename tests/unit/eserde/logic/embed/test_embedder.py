@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import msgspec
 import pytest
 
-from eserde.backends.registry import CodecRegistry, default_registry
+from eserde.deps import CodecDeps
 from eserde.infra.errors import FormatError, LoadError
+from eserde.logic.codec.registry import CodecRegistry, default_registry
 from eserde.logic.document.api import aload, aloads, dumps, load, loads
 from eserde.logic.embed.embedder import DEFAULT_EMBED_KEYS, Embedder
 from eserde.models.shared.format import Format
+from tests.tree import Tree
 
 if TYPE_CHECKING:
     from eserde.models.shared.jsonable import Jsonable, JsonLike
@@ -54,29 +56,29 @@ async def test_yaml_pattern_full(docs: Path) -> None:
         "utf-8",
     )
     d = loads(docs / "doc.yaml", embed=True)
-    assert d["content"]["source"].startswith("# Guía")
-    assert d["content"]["format"] == "markdown"
-    assert d["sections"][0]["source"] == "- cpu\n- ram\n"
+    assert Tree.text(d, "content", "source").startswith("# Guía")
+    assert Tree.at(d, "content", "format") == "markdown"
+    assert Tree.at(d, "sections", 0, "source") == "- cpu\n- ram\n"
 
 
 @pytest.mark.parametrize("fmt", [Format.JSON, Format.YAML, Format.TOML])
 async def test_all_formats_inlines(docs: Path, fmt: Format) -> None:
     data = dumps({"source": "content/guia.md"}, format=fmt)
     out = loads(data, format=fmt, embed=True, root=docs)
-    assert out["source"].startswith("# Guía")
+    assert Tree.text(out, "source").startswith("# Guía")
 
 
 async def test_ini_inlines_under_section(docs: Path) -> None:
     data = dumps({"meta": {"source": "content/guia.md"}}, format=Format.INI)
     out = loads(data, format=Format.INI, embed=True, root=docs)
-    assert out["meta"]["source"].startswith("# Guía")
+    assert Tree.text(out, "meta", "source").startswith("# Guía")
 
 
 async def test_embed_true_uses_default_key_and_custom_keys(docs: Path) -> None:
     data = dumps({"body": "content/guia.md", "source": "content/requisitos.md"}, format=Format.JSON)
     out = loads(data, format=Format.JSON, embed=("body",), root=docs)
-    assert out["body"].startswith("# Guía")
-    assert out["source"] == "content/requisitos.md"
+    assert Tree.text(out, "body").startswith("# Guía")
+    assert Tree.at(out, "source") == "content/requisitos.md"
 
 
 async def test_off_by_default(docs: Path) -> None:
@@ -87,13 +89,13 @@ async def test_off_by_default(docs: Path) -> None:
 async def test_path_source_anchors_at_parent(docs: Path) -> None:
     (docs / "doc.json").write_text('{"source": "content/guia.md"}', "utf-8")
     out = load(docs / "doc.json", embed=True)
-    assert out["source"].startswith("# Guía")
+    assert Tree.text(out, "source").startswith("# Guía")
 
 
 async def test_absolute_path_inside_root(docs: Path) -> None:
     abs_ref = str(docs / "content" / "guia.md")
     out = loads(dumps({"source": abs_ref}, format=Format.JSON), format=Format.JSON, embed=True, root=docs)
-    assert out["source"].startswith("# Guía")
+    assert Tree.text(out, "source").startswith("# Guía")
 
 
 async def test_escape_outside_root_rejected(docs: Path) -> None:
@@ -135,14 +137,14 @@ async def test_bytes_source_without_root_raises() -> None:
 async def test_crlf_markdown_inlines_with_lf(docs: Path) -> None:
     (docs / "crlf.md").write_bytes(b"a\r\nb\r\n")
     out = loads('{"source": "crlf.md"}', format=Format.JSON, embed=True, root=docs)
-    assert out["source"] == "a\nb\n"
+    assert Tree.at(out, "source") == "a\nb\n"
 
 
 async def test_embedded_text_is_not_reprocessed(docs: Path) -> None:
     (docs / "content" / "evil.md").write_text('{"source": "content/guia.md"}', "utf-8")
     (docs / "content" / "holder.md").write_text("source: content/evil.md", "utf-8")
     out = loads('{"source": "content/holder.md"}', format=Format.JSON, embed=True, root=docs)
-    assert out["source"] == "source: content/evil.md"
+    assert Tree.at(out, "source") == "source: content/evil.md"
 
 
 async def test_typed_sees_embedded_text(docs: Path) -> None:
@@ -171,14 +173,14 @@ async def test_object_hook_sees_embedded_values(docs: Path) -> None:
 async def test_aloads_path_anchor(docs: Path) -> None:
     (docs / "doc.yaml").write_text("source: content/guia.md\n", "utf-8")
     out = await aloads(docs / "doc.yaml", embed=True)
-    assert out["source"].startswith("# Guía")
+    assert Tree.text(out, "source").startswith("# Guía")
 
 
 async def test_aload_handle_needs_root(docs: Path) -> None:
     (docs / "doc.toml").write_text('source = "content/guia.md"\n', "utf-8")
     with (docs / "doc.toml").open("rb") as fh:
         out = await aload(fh, format=Format.TOML, embed=True, root=docs)
-    assert out["source"].startswith("# Guía")
+    assert Tree.text(out, "source").startswith("# Guía")
 
 
 async def test_nonstring_under_key_walks_through(docs: Path) -> None:
@@ -191,20 +193,21 @@ RESOURCES = Path(__file__).resolve().parents[4] / "resources"
 
 async def test_fixture_reference_untouched_without_embed() -> None:
     doc = load(RESOURCES / "sample_embed.json")
-    assert doc["content"] == {"source": "./content/sample_embed.md"}
+    assert Tree.at(doc, "content") == {"source": "./content/sample_embed.md"}
 
 
 async def test_fixture_embeds_companion_markdown() -> None:
     doc = load(RESOURCES / "sample_embed.json", embed=True)
     body = (RESOURCES / "content" / "sample_embed.md").read_text("utf-8")
-    assert doc["content"]["source"] == body
-    assert doc["content"]["source"].startswith("# Guía de instalación")
-    assert "日本語" in doc["content"]["source"]
+    assert Tree.at(doc, "content", "source") == body
+    assert Tree.text(doc, "content", "source").startswith("# Guía de instalación")
+    assert "日本語" in Tree.text(doc, "content", "source")
 
 
 async def test_fixture_embedding_leaves_rest_of_tree_intact() -> None:
     embedded = load(RESOURCES / "sample_embed.json", embed=True)
     plain = load(RESOURCES / "sample.json")
+    assert isinstance(embedded, dict)
     rest = {k: v for k, v in embedded.items() if k != "content"}
     assert rest == plain
 
@@ -256,8 +259,8 @@ async def test_structured_matrix_embeds_tree(tmp_path: Path, outer: Format, inne
 async def test_structured_async_twins(tmp_path: Path, inner: Format) -> None:
     sub = _write(tmp_path / f"sub.{inner.value}", _sub_payload(inner), inner)
     doc = _write(tmp_path / "doc.yaml", {"source": sub.name}, Format.YAML)
-    assert (await aload(doc, embed=True))["source"] == load(sub)
-    assert (await aloads(doc, embed=True))["source"] == load(sub)
+    assert Tree.at((await aload(doc, embed=True)), "source") == load(sub)
+    assert Tree.at((await aloads(doc, embed=True)), "source") == load(sub)
 
 
 async def test_structured_from_bytes_with_root(tmp_path: Path) -> None:
@@ -297,7 +300,7 @@ async def test_diamond_references_allowed(tmp_path: Path) -> None:
         embed=True,
         root=tmp_path,
     )
-    assert out["l"]["source"] == out["r"]["source"] == {"source": {"x": 1}}
+    assert Tree.at(out, "l", "source") == Tree.at(out, "r", "source") == {"source": {"x": 1}}
 
 
 async def test_self_cycle_rejected(tmp_path: Path) -> None:
@@ -366,7 +369,7 @@ class _StubYaml:
 
 
 async def test_sub_documents_decode_through_given_registry(tmp_path: Path) -> None:
-    registry = CodecRegistry.default()
+    registry = CodecDeps.wire(CodecRegistry())
     registry.replace(Format.YAML, _StubYaml())
     (tmp_path / "sub.yaml").write_bytes(b"k: 1\n")
     out = loads(b'{"source": "sub.yaml"}', format=Format.JSON, embed=True, root=tmp_path, registry=registry)

@@ -9,7 +9,7 @@ from eserde.logic.encode.encoder import encode
 from eserde.logic.format.resolver import FormatResolver
 
 if TYPE_CHECKING:
-    from eserde.backends.registry import CodecRegistry
+    from eserde.logic.codec.registry import CodecRegistry
     from eserde.logic.document.models import FormatLike, Target
     from eserde.logic.encode.encoder import Default, Encoders
     from eserde.models.shared.format import Format

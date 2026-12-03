@@ -27,11 +27,11 @@ The `e-serde` console script lists the active codecs and the format each one use
 
 ```bash
 e-serde
-#   json  -> MsgspecJsonCodec
-#   jsonc -> NativeJsoncCodec
-#   yaml  -> NativeYamlCodec
-#   toml  -> NativeTomlCodec
-#   ini   -> NativeIniCodec
+#   json  -> MsgspecCodecAdapter
+#   jsonc -> JsoncCodecAdapter
+#   yaml  -> YamlCodecAdapter
+#   toml  -> TomlCodecAdapter
+#   ini   -> IniCodecAdapter
 ```
 
 ## Runtime dependencies

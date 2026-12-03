@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from eserde import Format
-from eserde.backends.registry import default_registry
 from eserde.infra.errors import FormatError, LoadError
+from eserde.logic.codec.registry import default_registry
 from eserde.logic.document.api import aidumps, ailoads, idumps, iloads
-from eserde.ports.providers import StreamingCodecPort
+from eserde.ports.providers.codec import StreamingCodecPort
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 
 from eserde import __version__
-from eserde.backends.registry import default_registry
+from eserde.logic.codec.registry import default_registry
 from eserde.models.shared.format import Format
 
 

@@ -26,7 +26,12 @@ TYPED_KEYS = ("meta", "settings", "entries")
 
 
 def _sample(fmt: Format) -> dict[str, Jsonable]:
-    return load(RESOURCES / f"sample.{fmt.value}", format=fmt)
+    match load(RESOURCES / f"sample.{fmt.value}", format=fmt):
+        case dict() as tree:
+            return tree
+        case other:
+            msg = f"sample.{fmt.value} decodes to {type(other).__name__}, not a mapping"
+            raise TypeError(msg)
 
 
 def _types(tree: dict[str, Jsonable]) -> dict[str, Jsonable]:

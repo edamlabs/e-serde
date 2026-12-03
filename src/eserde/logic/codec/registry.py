@@ -1,34 +1,19 @@
-"""Codec registry — one active `CodecPort` per `Format`, plus the default wiring.
+"""Codec registry — one active `CodecPort` per `Format`.
 
+`default_registry` starts empty: `eserde.deps` binds the built-in codecs to it when the package loads.
 The registry is the swap point between engines: `loads("x", format=Format.YAML)` is
 oblivious to whether YAML resolves to the native Rust codec or a msgspec one.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, Self
+from typing import TYPE_CHECKING
 
-from eserde.backends.msgspec.json import MsgspecJsonCodec
-from eserde.backends.native.csv import NativeCsvCodec, NativeTsvCodec
-from eserde.backends.native.ini import NativeIniCodec
-from eserde.backends.native.jsonc import NativeJsoncCodec
-from eserde.backends.native.toml import NativeTomlCodec
-from eserde.backends.native.yaml import NativeYamlCodec
 from eserde.infra.errors import CodecError
 
 if TYPE_CHECKING:
     from eserde.models.shared.format import Format
-    from eserde.ports.providers import CodecPort
-
-_DEFAULT_CODECS: Final[tuple[CodecPort, ...]] = (
-    MsgspecJsonCodec(),
-    NativeJsoncCodec(),
-    NativeYamlCodec(),
-    NativeTomlCodec(),
-    NativeIniCodec(),
-    NativeCsvCodec(),
-    NativeTsvCodec(),
-)
+    from eserde.ports.providers.codec import CodecPort
 
 
 class CodecRegistry:
@@ -41,11 +26,6 @@ class CodecRegistry:
         self._codecs: dict[Format, CodecPort] = dict(codecs or {})
 
     ##### PUBLIC #####
-
-    @classmethod
-    def default(cls) -> Self:
-        """Fresh registry wired to the default backends: msgspec (C) for JSON, native Rust for the rest."""
-        return cls({codec.format: codec for codec in _DEFAULT_CODECS})
 
     def register(self, codec: CodecPort, *, format: Format | None = None, override: bool = False) -> None:
         """Bind `codec` to a format. Defaults to `codec.format`; raises if already bound unless `override`."""
@@ -79,4 +59,4 @@ class CodecRegistry:
         return frozenset(self._codecs)
 
 
-default_registry = CodecRegistry.default()
+default_registry = CodecRegistry()

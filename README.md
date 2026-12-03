@@ -194,9 +194,10 @@ src/eserde/
   infra/                errors, with zero internal deps
   models/shared/        the format enum and the primitive tree every codec speaks
   ports/                the codec contracts (`CodecPort`, `StreamingCodecPort`)
+  providers/adapters/   the in-process codecs, one module per engine: Rust-native (`yaml`, `toml`, ...) and msgspec (C)
+  deps.py               the composition root: binds each codec to its format on `default_registry`
   ops/                  parsing primitives, agnostic of the product
-  backends/             one folder per engine: native/ (Rust), msgspec/ (C) + registry
-  logic/                one folder per concern: document (the verbs), embed, encode, format, interpolate
+  logic/                one folder per concern: codec (the registry), document (the verbs), embed, encode, format, interpolate
 tests/
   unit/eserde/          exact mirror of src
   acceptance/           release hygiene, cross-format fixtures, the adversarial corpus
@@ -206,7 +207,7 @@ docs/                   Zensical site
 ```
 
 Only the package root has an `__init__.py`; every subpackage is a namespace folder. Import
-boundaries are enforced by `tach`: `eserde` → `logic` → `backends` → `ports`/`models`/`infra`/`_native`.
+boundaries are enforced by `tach`: `eserde` → `deps` → `providers` → `ports`/`models`/`infra`/`_native`; `logic` sees ports only.
 
 Design rules: decoding is always Rust/C, validation is msgspec's or pydantic's —
 `type=` only routes the decoded tree. Round-trip losses are explicit: JSONC comments are

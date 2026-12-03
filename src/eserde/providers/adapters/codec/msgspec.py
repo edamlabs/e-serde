@@ -12,6 +12,7 @@ import msgspec
 
 from eserde.infra.errors import DumpError, LoadError
 from eserde.models.shared.format import Format
+from eserde.ports.providers.codec import CodecPort, StreamingCodecPort
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from eserde.models.shared.jsonable import Jsonable, JsonLike
 
 
-class MsgspecJsonCodec:
+class MsgspecCodecAdapter(CodecPort, StreamingCodecPort):
     """JSON loader/dumper backed by msgspec's C decoder."""
 
     format: ClassVar[Format] = Format.JSON

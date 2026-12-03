@@ -1,6 +1,6 @@
 """The primitive tree every codec decodes to and encodes from.
 
-Serves 1 entity: logic.
+Serves 2 entities: logic, providers/adapters.
 """
 
 from __future__ import annotations

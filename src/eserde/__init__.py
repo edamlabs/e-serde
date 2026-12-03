@@ -1,12 +1,12 @@
 """e-serde — fast, type-safe structured data loading with pluggable codecs.
 
 The one façade in the tree: `import eserde; eserde.loads(...)`. Everything else is
-reached through its path (`eserde.backends.native.yaml`), never re-exported.
+reached through its path (`eserde.providers.adapters.codec.yaml`), never re-exported.
 """
 
 from importlib.metadata import PackageNotFoundError, version
 
-from eserde.backends.registry import CodecRegistry, default_registry
+from eserde.deps import CodecDeps
 from eserde.infra.errors import (
     CodecError,
     DumpError,
@@ -15,6 +15,7 @@ from eserde.infra.errors import (
     LoaderError,
     LoadError,
 )
+from eserde.logic.codec.registry import CodecRegistry, default_registry
 from eserde.logic.document.api import (
     adump,
     adumps,
@@ -31,6 +32,8 @@ from eserde.logic.document.api import (
 )
 from eserde.logic.format.bank import STANDARDS, Feature
 from eserde.models.shared.format import Format
+
+CodecDeps.wire(default_registry)
 
 try:
     __version__: str = version("e-serde")

@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from eserde.infra.errors import FormatError
 from eserde.logic.format.resolver import FormatResolver
-from eserde.ports.providers import StreamingCodecPort
+from eserde.ports.providers.codec import StreamingCodecPort
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable, Iterator
 
-    from eserde.backends.registry import CodecRegistry
+    from eserde.logic.codec.registry import CodecRegistry
     from eserde.logic.document.models import FormatLike, Source
     from eserde.models.shared.format import Format
     from eserde.models.shared.jsonable import Jsonable, JsonLike

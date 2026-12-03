@@ -9,9 +9,9 @@ native decoding to worker threads. Passing `type=` decodes the plain tree throug
 from __future__ import annotations
 
 from asyncio import to_thread
-from typing import TYPE_CHECKING, Any, Final, overload
+from typing import TYPE_CHECKING, Final, overload
 
-from eserde.backends.registry import CodecRegistry, default_registry
+from eserde.logic.codec.registry import CodecRegistry, default_registry
 from eserde.logic.document.dumper import DocumentDumper
 from eserde.logic.document.loader import DocumentLoader
 from eserde.logic.document.streamer import DocumentStreamer
@@ -114,7 +114,7 @@ def loads(
     embed: Embed = False,
     root: str | Path | None = None,
     interpolate: Interpolate = False,
-) -> Any: ...
+) -> Jsonable: ...
 
 
 def loads[T](
@@ -185,7 +185,7 @@ def load(
     embed: Embed = False,
     root: str | Path | None = None,
     interpolate: Interpolate = False,
-) -> Any: ...
+) -> Jsonable: ...
 
 
 def load[T](
@@ -245,7 +245,7 @@ async def aloads(
     embed: Embed = False,
     root: str | Path | None = None,
     interpolate: Interpolate = False,
-) -> Any: ...
+) -> Jsonable: ...
 
 
 async def aloads[T](
@@ -306,7 +306,7 @@ async def aload(
     embed: Embed = False,
     root: str | Path | None = None,
     interpolate: Interpolate = False,
-) -> Any: ...
+) -> Jsonable: ...
 
 
 async def aload[T](

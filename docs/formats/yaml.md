@@ -2,7 +2,7 @@
 
 > **Spec:** YAML 1.2 core schema, plus the 1.1 merge key
 > **Engine:** `saphyr` 0.0.12
-> **Backend:** `NativeYamlCodec`
+> **Backend:** `YamlCodecAdapter`
 
 ## Capabilities
 

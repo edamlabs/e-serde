@@ -2,7 +2,7 @@
 
 > **Spec:** Deno jsonc: JSON + comments + trailing commas
 > **Engine:** `jsonc-parser` 0.34
-> **Backend:** `NativeJsoncCodec`
+> **Backend:** `JsoncCodecAdapter`
 
 ## Capabilities
 

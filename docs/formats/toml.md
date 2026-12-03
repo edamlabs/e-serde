@@ -2,7 +2,7 @@
 
 > **Spec:** TOML v1.1
 > **Engine:** `toml (toml-rs)` 1.2
-> **Backend:** `NativeTomlCodec`
+> **Backend:** `TomlCodecAdapter`
 
 ## Capabilities
 

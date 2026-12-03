@@ -2,7 +2,7 @@
 
 > **Spec:** RFC 8259
 > **Engine:** `msgspec.json` 0.21
-> **Backend:** `MsgspecJsonCodec`
+> **Backend:** `MsgspecCodecAdapter`
 
 ## Capabilities
 

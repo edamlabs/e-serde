@@ -21,7 +21,7 @@ from eserde.models.shared.format import Format
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eserde.backends.registry import CodecRegistry
+    from eserde.logic.codec.registry import CodecRegistry
     from eserde.models.shared.jsonable import Jsonable
 
 MAX_EMBED_BYTES: Final = 16 * 1024 * 1024

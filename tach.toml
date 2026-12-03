@@ -23,10 +23,10 @@ root_module = "forbid"
 [rules]
 unused_ignore_directives = "error"
 
-# Layering: eserde <- logic <- backends <- ports <- models <- infra/_native ; msgspec is the single external engine dep.
+# Layering: eserde <- deps <- logic <- providers <- ports <- models <- infra/_native ; msgspec is the single external engine dep.
 [[modules]]
 path = "eserde"
-depends_on = ["eserde.backends", "eserde.infra", "eserde.logic", "eserde.models"]
+depends_on = ["eserde.deps", "eserde.infra", "eserde.logic", "eserde.models"]
 
 [[modules]]
 path = "eserde._native"
@@ -49,20 +49,24 @@ path = "eserde.ports"
 depends_on = []
 
 [[modules]]
-path = "eserde.backends"
-depends_on = ["eserde._native", "eserde.infra", "eserde.models"]
+path = "eserde.providers"
+depends_on = ["eserde._native", "eserde.infra", "eserde.models", "eserde.ports"]
 
 [[modules]]
 path = "eserde.logic"
-depends_on = ["eserde._native", "eserde.backends", "eserde.infra", "eserde.models", "eserde.ops", "eserde.ports"]
+depends_on = ["eserde._native", "eserde.infra", "eserde.models", "eserde.ops", "eserde.ports"]
 
 [[modules]]
 path = "eserde.compat"
 depends_on = ["eserde.logic", "eserde.models"]
 
 [[modules]]
+path = "eserde.deps"
+depends_on = ["eserde.providers"]
+
+[[modules]]
 path = "eserde.main"
-depends_on = ["eserde", "eserde.backends", "eserde.models"]
+depends_on = ["eserde", "eserde.logic", "eserde.models"]
 
 # Layers (optional) — ordered high → low. A layer may import lower layers
 # freely; importing a higher layer fails. Assign via `layer` on each module.

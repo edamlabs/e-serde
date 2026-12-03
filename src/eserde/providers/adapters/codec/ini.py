@@ -11,16 +11,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from eserde import _native
-from eserde.backends.base import NativeCodec
-from eserde.backends.ports import NativeModulePort
 from eserde.infra.errors import DumpError
 from eserde.models.shared.format import Format
+from eserde.ports.providers.codec import NativeModulePort
+from eserde.providers.adapters.codec.base import NativeCodecAdapter
 
 if TYPE_CHECKING:
     from eserde.models.shared.jsonable import JsonLike
 
 
-class NativeIniCodec(NativeCodec[NativeModulePort]):
+class IniCodecAdapter(NativeCodecAdapter[NativeModulePort]):
     """INI loader/dumper backed by the `rust-ini` crate."""
 
     format: ClassVar[Format] = Format.INI

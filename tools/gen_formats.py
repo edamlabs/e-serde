@@ -58,13 +58,13 @@ DESC = {
     Feature.MERGE_DUP_SECTIONS: ("repeated `[section]` blocks", "merged"),
 }
 BACKEND = {
-    Format.JSON: "MsgspecJsonCodec",
-    Format.JSONC: "NativeJsoncCodec",
-    Format.YAML: "NativeYamlCodec",
-    Format.TOML: "NativeTomlCodec",
-    Format.INI: "NativeIniCodec",
-    Format.CSV: "NativeCsvCodec",
-    Format.TSV: "NativeTsvCodec",
+    Format.JSON: "MsgspecCodecAdapter",
+    Format.JSONC: "JsoncCodecAdapter",
+    Format.YAML: "YamlCodecAdapter",
+    Format.TOML: "TomlCodecAdapter",
+    Format.INI: "IniCodecAdapter",
+    Format.CSV: "CsvCodecAdapter",
+    Format.TSV: "TsvCodecAdapter",
 }
 ABSENT = "outside this format's contract"
 
