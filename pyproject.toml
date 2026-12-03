@@ -44,7 +44,7 @@ lint = [
     "ty>=0.0.75",
     "tach>=0.30",
     "validate-pyproject[all]>=0.26",
-    "e-law[python]>=0.5.8",
+    "e-law[python]>=0.6.0",
     "zizmor>=1.25",
 ]
 test = [
